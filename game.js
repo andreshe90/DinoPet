@@ -81,8 +81,9 @@ const CONFIG = {
   SELL_GRUMPY_MULT: 0.5,         // un gruñón vale la mitad
   EGG_PRICE: { 1: 150, 5: 400, 6: 1000 }, // comprar un huevo de cada especie (si está desbloqueada)
   // ☁️ Guardado en la nube (V2.0): base de datos Firestore de Firebase.
-  // Se llena con los datos del proyecto de Firebase; vacío = nube apagada (el juego funciona igual).
-  CLOUD: { projectId: '', apiKey: '' },
+  // Proyecto de Firebase de DinoPet. projectId vacío = nube apagada (el juego funciona igual).
+  // apiKey es opcional (Firestore responde sin ella); las reglas de seguridad protegen las partidas.
+  CLOUD: { projectId: 'dinopet-fdbc2', apiKey: '' },
   CLOUD_EVERY: 120,              // sube la partida a la nube cada 2 minutos mientras juegas (y al salir)
 
   // 🎄 Navidad (V1.1): árbol de fondo y Papá Noel cruzando el cielo. Hora del celular.
@@ -1478,9 +1479,9 @@ async function importCode(text, { cloudCode = null, intro = '' } = {}) {
 // Se guarda en Firestore como texto (el mismo código DINOPET2 de la copia por WhatsApp).
 const CLOUD_CODE_KEY = 'dinopet-cloud-code';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I para no confundirse
-const cloud = { code: null, lastUp: 0, busy: false, error: '' };
+const cloud = { code: null, lastUp: 0, busy: false, again: false, error: '' };
 try { cloud.code = localStorage.getItem(CLOUD_CODE_KEY); } catch (e) { /* nada */ }
-const cloudOn = () => !!(CONFIG.CLOUD.projectId && CONFIG.CLOUD.apiKey);
+const cloudOn = () => !!CONFIG.CLOUD.projectId;
 
 function newCloudCode() {
   const r = crypto.getRandomValues(new Uint8Array(8));
@@ -1499,7 +1500,8 @@ function setCloudCode(code) {
 }
 function cloudUrl(code) {
   const { projectId, apiKey } = CONFIG.CLOUD;
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/partidas/${encodeURIComponent(code)}?key=${encodeURIComponent(apiKey)}`;
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/partidas/${encodeURIComponent(code)}` +
+    (apiKey ? `?key=${encodeURIComponent(apiKey)}` : '');
 }
 async function cloudGet(code) {
   const r = await fetch(cloudUrl(code));
@@ -1510,7 +1512,8 @@ async function cloudGet(code) {
 }
 // Sube la partida. keepalive = se termina de enviar aunque cierres la app
 async function cloudUpload({ keepalive = false } = {}) {
-  if (!cloudOn() || !cloud.code || cloud.busy) return false;
+  if (!cloudOn() || !cloud.code) return false;
+  if (cloud.busy) { cloud.again = true; return false; } // ya está subiendo: se repite al terminar
   cloud.busy = true;
   try {
     const now = Date.now();
@@ -1529,6 +1532,7 @@ async function cloudUpload({ keepalive = false } = {}) {
     return false;
   } finally {
     cloud.busy = false;
+    if (cloud.again) { cloud.again = false; setTimeout(() => cloudUpload({ keepalive }), 0); }
     if (sheetKind === 'backup') buildSheet();
   }
 }
