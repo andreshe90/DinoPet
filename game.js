@@ -47,7 +47,7 @@ const CONFIG = {
     happiness: 100 / (5 * HOUR),  // ~5 h
   },
   SLEEP_ENERGY_GAIN: 100 / (1.5 * HOUR), // se recarga entero en 1 h 30 min (app cerrada o mirando otro dino)
-  SLEEP_WATCH_MULT: 3,                   // si lo estás mirando con la pantalla abierta: 3× más rápido (30 min)
+  SLEEP_WATCH_MULT: 6,                   // si lo estás mirando con la pantalla abierta: 6× más rápido (15 min)
 
   // Enfermedad
   SICK_THRESHOLD: 20,                // si hambre o energía bajan de esto, se enferma
@@ -1845,6 +1845,7 @@ adventBtn.addEventListener('click', () => openSheet('advent'));
 const NEWS = {
   '2.1': [
     '🎄 ¡Calendario de Adviento! Toca 🎁 arriba: del 6 al 25 de diciembre hay un regalo cada día. Si te olvidas un día, lo abres después.',
+    '💤 Si te quedas mirando a tu dino mientras duerme, ahora recupera energía 6× más rápido: ¡en 15 minutos está al 100%!',
     '🎒 Mochila nueva (botón 🎒 arriba): los regalos se guardan ahí y los usas cuando quieras. Caben 10 objetos.',
     '🥚 El regalo del 25 es un huevo único: el Navidasaurio 🦖🎄. Si abres los 20 días, nace con copos de nieve ❄️.',
     '🕰️ Tu celular guarda una copia de tu partida de los últimos 3 días (en 💾).',
