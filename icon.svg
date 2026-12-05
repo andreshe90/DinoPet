@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="110" fill="#456b2b"/>
+  <circle cx="256" cy="560" r="300" fill="#ff8a2a" opacity=".35"/>
+  <g stroke="#1f1a10" stroke-width="14" stroke-linejoin="round">
+    <polygon points="170,150 205,70 240,150" fill="#ffcf5c"/>
+    <polygon points="220,130 256,40 292,130" fill="#ffcf5c"/>
+    <polygon points="272,150 307,70 342,150" fill="#ffcf5c"/>
+    <ellipse cx="256" cy="290" rx="160" ry="150" fill="#6cc35a"/>
+    <ellipse cx="256" cy="375" rx="80" ry="55" fill="#f3f0c8" stroke-width="10"/>
+  </g>
+  <circle cx="180" cy="210" r="16" fill="#4fa043"/>
+  <circle cx="345" cy="195" r="13" fill="#4fa043"/>
+  <ellipse cx="200" cy="255" rx="20" ry="30" fill="#1f1a10"/>
+  <ellipse cx="312" cy="255" rx="20" ry="30" fill="#1f1a10"/>
+  <circle cx="194" cy="245" r="7" fill="#fff"/>
+  <circle cx="306" cy="245" r="7" fill="#fff"/>
+  <path d="M210 310 Q256 350 302 310" fill="#d9455f" stroke="#1f1a10" stroke-width="14" stroke-linecap="round"/>
+  <polygon points="228,312 240,312 234,326" fill="#fff"/>
+  <polygon points="272,312 284,312 278,326" fill="#fff"/>
+</svg>

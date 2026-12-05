@@ -1,0 +1,20 @@
+rules_version = '2';
+// Reglas de DinoPet: cada partida vive en partidas/<código de jugador>.
+// Se puede leer o guardar UNA partida si sabes su código, pero nadie puede listar
+// todas las partidas ni borrarlas. Todo lo demás está cerrado.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /partidas/{code} {
+      allow get: if code.matches('DINO-[A-Z0-9]{4}-[A-Z0-9]{4}');
+      allow create, update: if code.matches('DINO-[A-Z0-9]{4}-[A-Z0-9]{4}')
+        && request.resource.data.keys().hasOnly(['save', 'updatedAt', 'v'])
+        && request.resource.data.save is string
+        && request.resource.data.save.size() < 300000
+        && request.resource.data.updatedAt is int;
+      allow list, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

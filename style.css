@@ -1,0 +1,1174 @@
+/* =========================================================
+   DinoPet – tema jurásico
+   Carcasa de roca volcánica, pantalla LCD de los 90
+   con volcán y palmeras, y un dinosaurio hecho con CSS.
+   ========================================================= */
+:root {
+  --ink: #1f1a10;           /* contornos (marrón casi negro) */
+  --amber: #ffb23f;         /* ámbar / lava */
+  --stone: #e6dcc2;         /* piedra clara de botones y paneles */
+  --stone-dark: #b9aa86;
+  --lcd: #c3cf8f;           /* pantalla LCD verdosa */
+  --lcd-dark: #9fae6c;      /* siluetas del paisaje */
+  --lcd-night: #1f3028;
+  --font: 'Press Start 2P', ui-monospace, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background:
+    radial-gradient(ellipse at 50% 115%, rgba(255, 110, 30, .45), transparent 55%),
+    radial-gradient(circle at 15% 10%, rgba(120, 170, 80, .25), transparent 40%),
+    linear-gradient(#0e1a0c, #1a2812 60%, #261a0e);
+  font-family: var(--font);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button { font-family: inherit; cursor: pointer; color: var(--ink); }
+.hidden { display: none !important; }
+
+/* ====== El aparato: roca de la selva ====== */
+.device {
+  position: relative;
+  width: min(380px, 100%);
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, .07) 0 2px, transparent 3px) 0 0 / 23px 23px,
+    radial-gradient(circle at 70% 70%, rgba(0, 0, 0, .18) 0 3px, transparent 4px) 0 0 / 31px 31px,
+    linear-gradient(160deg, #6f9440, #456b2b 55%, #2f4a1d);
+  border: 4px solid var(--ink);
+  border-radius: 46px 46px 40px 40px;
+  padding: 12px 18px 22px;
+  box-shadow:
+    0 0 0 4px #8a5a22,
+    0 20px 50px rgba(0, 0, 0, .6),
+    inset 0 4px 0 rgba(255, 255, 255, .2),
+    inset 0 -8px 0 rgba(0, 0, 0, .25);
+}
+/* marcas de garra en la carcasa */
+.device::before {
+  content: '';
+  position: absolute; right: 30px; top: 6px;
+  width: 30px; height: 34px;
+  background:
+    linear-gradient(100deg, transparent 44%, rgba(0, 0, 0, .28) 46% 54%, transparent 56%) 0 0 / 12px 100% repeat-x;
+  transform: rotate(-18deg);
+  pointer-events: none;
+  opacity: .7;
+}
+
+.brand {
+  display: flex; align-items: center; justify-content: space-between;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--amber);
+  text-shadow: 2px 2px 0 var(--ink);
+  margin: 0 0 10px;
+}
+.brand-text span { color: #fff3c4; }
+.mini {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--stone);
+  font-size: 13px; line-height: 1;
+  font-family: system-ui, sans-serif; font-weight: bold;
+  box-shadow: 0 3px 0 var(--ink);
+  padding: 0;
+}
+.mini:active { transform: translateY(3px); box-shadow: none; }
+#btn-save { background: var(--amber); }
+.mini-group { display: flex; gap: 6px; }
+#btn-market { background: #9ad8c4; }
+
+.top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.name {
+  background: var(--stone);
+  border: 3px solid var(--ink);
+  border-radius: 10px 14px 10px 12px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--ink);
+  flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 52%;
+}
+.reset {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--stone);
+  font-size: 16px;
+  font-family: system-ui, sans-serif;
+  font-weight: bold;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.info {
+  display: flex; justify-content: space-between;
+  font-size: 9px; color: #fff3c4;
+  text-shadow: 2px 2px 0 var(--ink);
+  margin: 0 4px 8px;
+}
+
+/* ====== Pantalla LCD ====== */
+.screen {
+  position: relative;
+  height: 250px;
+  background: linear-gradient(#d3dc9f, var(--lcd) 60%);
+  border: 5px solid var(--ink);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 6px #2b2418,
+    0 0 0 9px var(--ink),
+    inset 0 0 18px rgba(0, 0, 0, .18);
+  transition: background .6s;
+}
+/* rejilla de píxeles encima de todo */
+.screen::after {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, .06) 1px, transparent 1px);
+  background-size: 4px 4px;
+  pointer-events: none;
+  z-index: 10;
+}
+.screen.night { background: linear-gradient(#142019, var(--lcd-night)); }
+.screen.flash { animation: flash .6s; }
+
+.stars {
+  position: absolute; inset: 0;
+  opacity: 0;
+  transition: opacity .6s;
+  background-image:
+    radial-gradient(2px 2px at 20% 18%, #fff, transparent),
+    radial-gradient(2px 2px at 52% 10%, #fff, transparent),
+    radial-gradient(2px 2px at 85% 12%, #fff, transparent),
+    radial-gradient(2px 2px at 38% 30%, #fff, transparent),
+    radial-gradient(2px 2px at 8% 40%, #fff, transparent);
+}
+.night .stars { opacity: 1; }
+
+/* Paisaje */
+.scenery { position: absolute; inset: 0; pointer-events: none; }
+.mountains {
+  position: absolute; left: 0; right: 0; bottom: 21%;
+  height: 34%;
+  background: var(--lcd-dark);
+  opacity: .55;
+  clip-path: polygon(0 100%, 0 55%, 10% 35%, 22% 60%, 34% 30%, 48% 65%, 60% 45%, 70% 70%, 100% 50%, 100% 100%);
+}
+.volcano {
+  position: absolute; right: 6%; bottom: 21%;
+  width: 42%; height: 46%;
+}
+.volcano::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: #8c9a5a;
+  clip-path: polygon(0 100%, 38% 8%, 62% 8%, 100% 100%);
+}
+.lava {
+  position: absolute; left: 38%; top: 6%;
+  width: 24%; height: 12%;
+  background: var(--amber);
+  border-radius: 40% 40% 0 0;
+  box-shadow: 0 0 10px 3px rgba(255, 140, 40, .6);
+  animation: glow 2s ease-in-out infinite;
+}
+.smoke {
+  position: absolute; left: 44%; top: -4%;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: rgba(120, 130, 95, .3);
+  animation: smoke 4s ease-out infinite;
+}
+.smoke.s2 { animation-delay: 1.3s; }
+.smoke.s3 { animation-delay: 2.6s; }
+.palm {
+  position: absolute; bottom: 19%;
+  font-size: 46px; line-height: 1;
+  font-family: system-ui, sans-serif;
+  filter: grayscale(1) sepia(1) hue-rotate(30deg) saturate(1.2) brightness(.55);
+  opacity: .75;
+}
+.palm.p1 { left: -6px; }
+.palm.p2 { left: 30px; font-size: 32px; opacity: .55; }
+.ptero {
+  position: absolute; top: 18%; left: -20px;
+  width: 22px; height: 8px;
+  border-top: 3px solid #5d6a3a;
+  border-radius: 50% 50% 0 0;
+  animation: fly 14s linear infinite;
+}
+.ptero::after {
+  content: ''; position: absolute; left: 9px; top: -5px;
+  width: 4px; height: 4px; background: #5d6a3a;
+}
+.night .mountains { background: #2f4337; }
+.night .volcano::before { background: #34493c; }
+.night .palm { filter: grayscale(1) brightness(.25); }
+.night .ptero { display: none; }
+
+/* ====== 🎄 Navidad (24/12 – 26/12) ====== */
+.xmas-tree, .santa { display: none; }
+.xmas .xmas-tree {
+  display: block;
+  position: absolute; bottom: 19%; left: 21%;
+  font-family: system-ui, sans-serif; line-height: 1;
+}
+.xmas-tree .tree { font-size: 44px; filter: saturate(.85); }
+.xmas-tree .light {
+  position: absolute; width: 5px; height: 5px; border-radius: 50%;
+  animation: twinkle 1.2s ease-in-out infinite;
+}
+.xmas-tree .l1 { left: 18px; top: 14px; background: #ff4d4d; box-shadow: 0 0 5px #ff4d4d; }
+.xmas-tree .l2 { left: 26px; top: 22px; background: #ffd23f; box-shadow: 0 0 5px #ffd23f; animation-delay: .3s; }
+.xmas-tree .l3 { left: 13px; top: 26px; background: #5bc0ff; box-shadow: 0 0 5px #5bc0ff; animation-delay: .6s; }
+.xmas-tree .l4 { left: 22px; top: 33px; background: #ff6fb5; box-shadow: 0 0 5px #ff6fb5; animation-delay: .9s; }
+.xmas-tree .l5 { left: 31px; top: 31px; background: #fff; box-shadow: 0 0 5px #fff; animation-delay: .45s; }
+@keyframes twinkle {
+  0%, 100% { opacity: .25; transform: scale(.7); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+.night .xmas-tree .tree { filter: brightness(.55); }
+
+.xmas .santa.flying {
+  display: flex; align-items: flex-end; gap: 1px;
+  position: absolute; left: 100%; top: var(--santa-top, 12%);
+  z-index: 3;
+  padding: 0; border: 0; background: none; box-shadow: none;
+  font-family: system-ui, sans-serif; font-size: 18px; line-height: 1;
+  cursor: pointer; white-space: nowrap;
+  animation: santaFly var(--santa-time, 9s) linear forwards;
+}
+.santa .sleigh { position: relative; font-size: 22px; }
+.santa .claus { position: absolute; left: 4px; top: -12px; font-size: 16px; }
+.santa .sparkle { font-size: 12px; opacity: .8; animation: twinkle .5s infinite; }
+@keyframes santaFly {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(calc(-1 * var(--santa-w, 400px) * .25), -8px); }
+  50%  { transform: translate(calc(-1 * var(--santa-w, 400px) * .5), 4px); }
+  75%  { transform: translate(calc(-1 * var(--santa-w, 400px) * .75), -6px); }
+  100% { transform: translate(calc(-1 * var(--santa-w, 400px)), 0); }
+}
+
+.ground {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 22%;
+  background:
+    radial-gradient(ellipse at 15% 40%, rgba(0, 0, 0, .14) 0 6px, transparent 7px),
+    radial-gradient(ellipse at 70% 65%, rgba(0, 0, 0, .14) 0 8px, transparent 9px),
+    radial-gradient(ellipse at 90% 30%, rgba(0, 0, 0, .12) 0 5px, transparent 6px),
+    #a9a466;
+  border-top: 4px solid var(--ink);
+  transition: background .6s;
+}
+.night .ground { background: #2b3a2c; }
+
+.stage-area {
+  position: absolute; left: 0; right: 0; bottom: 20%;
+  display: flex; justify-content: center; align-items: flex-end;
+  z-index: 2;
+}
+
+.hint {
+  position: absolute; top: 14px; left: 0; right: 0;
+  margin: 0; text-align: center; font-size: 9px;
+  animation: blinkText 1s steps(2) infinite;
+  z-index: 3;
+}
+
+.status {
+  position: absolute; left: 10px; bottom: 8px;
+  font-size: 8px; z-index: 3;
+}
+.night .status { color: #fff; }
+
+.bubble {
+  position: absolute; top: 10px; left: 50%;
+  transform: translateX(-50%);
+  max-width: 88%;
+  background: #fffbea;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 9px; line-height: 1.6;
+  text-align: center;
+  z-index: 5;
+  animation: pop .25s ease-out;
+}
+
+.fx {
+  position: absolute; top: 38%;
+  font-size: 26px;
+  z-index: 4;
+  pointer-events: none;
+  animation: floatUp 1.3s ease-out forwards;
+}
+
+/* ====== Huevo de dinosaurio con manchas ====== */
+.egg {
+  position: relative;
+  width: 78px; height: 98px;
+  background:
+    radial-gradient(circle at 28% 26%, #6d8f3c 0 7px, transparent 8px),
+    radial-gradient(circle at 70% 40%, #8a5a22 0 6px, transparent 7px),
+    radial-gradient(circle at 40% 62%, #6d8f3c 0 5px, transparent 6px),
+    radial-gradient(circle at 72% 76%, #6d8f3c 0 8px, transparent 9px),
+    radial-gradient(circle at 22% 82%, #8a5a22 0 4px, transparent 5px),
+    #f3ecd2;
+  border: 4px solid var(--ink);
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  box-shadow: inset -8px -6px 0 rgba(0, 0, 0, .1);
+  transform-origin: 50% 100%;
+  animation: wobble 1.6s ease-in-out infinite;
+  cursor: pointer;
+}
+.egg.tap { animation: shake .3s; }
+
+.crack { position: absolute; height: 4px; background: var(--ink); opacity: 0; transition: opacity .3s; }
+.crack.c1 { width: 28px; top: 40px; left: 34px; transform: rotate(28deg); }
+.crack.c2 { width: 24px; top: 46px; left: 14px; transform: rotate(-32deg); }
+.crack.c3 { width: 26px; top: 30px; left: 26px; transform: rotate(-8deg); }
+.egg.crack-1 .c1,
+.egg.crack-2 .c1, .egg.crack-2 .c2,
+.egg.crack-3 .crack { opacity: 1; }
+
+/* ====== El dinosaurio ======
+   Los colores salen del color elegido (--h = tono, --sat = saturación)
+   y se oscurecen al crecer (--l = luz).
+   --c: piel   --spot: manchas   --spike: placas   --belly: panza   */
+.pet {
+  --size: 72px;
+  --h: 118; --sat: 45%; --l: 72%; --sh: 30;
+  --c: hsl(var(--h) var(--sat) var(--l));
+  --spot: hsl(var(--h) var(--sat) calc(var(--l) - 13%));
+  --spike: hsl(var(--sh) 88% 62%);
+  --belly: hsl(var(--h) 55% 91%);
+  position: relative;
+  width: var(--size);
+  animation: bounce 1s steps(2) infinite;
+  transition: width .5s;
+}
+.pet.stage-child { --size: 98px;  --l: 62%; }
+.pet.stage-adult { --size: 126px; --l: 52%; }
+
+/* Los 4 colores primarios (y el color de sus placas) */
+.pet.col-red    { --h: 2;   --sat: 68%; --sh: 45; }
+.pet.col-blue   { --h: 212; --sat: 62%; --sh: 42; }
+.pet.col-yellow { --h: 46;  --sat: 88%; --sh: 12; }
+.pet.col-green  { --h: 118; --sat: 45%; --sh: 28; }
+.pet.col-yellow.stage-adult { --l: 58%; }
+
+.body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: calc(var(--size) * .92);
+  background:
+    radial-gradient(circle at 18% 22%, var(--spot) 0 6%, transparent 7%),
+    radial-gradient(circle at 82% 18%, var(--spot) 0 5%, transparent 6%),
+    radial-gradient(circle at 88% 48%, var(--spot) 0 4%, transparent 5%),
+    radial-gradient(circle at 10% 52%, var(--spot) 0 4%, transparent 5%),
+    var(--c);
+  border: 4px solid var(--ink);
+  border-radius: 48% 48% 40% 40% / 56% 56% 44% 44%;
+  box-shadow: inset -8px -8px 0 rgba(0, 0, 0, .14), inset 6px 6px 0 rgba(255, 255, 255, .25);
+  transition: height .5s;
+}
+
+/* Panza con rayitas de escamas */
+.belly {
+  position: absolute; left: 30%; bottom: 3%;
+  width: 40%; height: 22%;
+  background: repeating-linear-gradient(var(--belly) 0 5px, rgba(0, 0, 0, .12) 5px 7px);
+  border: 3px solid var(--ink);
+  border-radius: 50% 50% 45% 45%;
+}
+
+.eye {
+  position: absolute; top: 28%;
+  width: 14%; height: 20%;
+  background: var(--ink);
+  border-radius: 50%;
+  animation: blink 4s infinite;
+}
+.eye.l { left: 22%; }
+.eye.r { right: 22%; }
+.eye::after {
+  content: ''; position: absolute;
+  top: 15%; left: 20%;
+  width: 35%; height: 35%;
+  background: #fff; border-radius: 50%;
+}
+/* Adulto: ceja feroz */
+.temper-hunter .eye.l { box-shadow: -3px -7px 0 -3px var(--ink); }
+.temper-hunter .eye.r { box-shadow: 3px -7px 0 -3px var(--ink); }
+
+.cheek {
+  position: absolute; top: 50%;
+  width: 13%; height: 7%;
+  background: #ff8a7a; border-radius: 50%;
+  opacity: 0; transition: opacity .3s;
+}
+.cheek.l { left: 8%; }
+.cheek.r { right: 8%; }
+
+.nostril {
+  position: absolute; top: 47%;
+  width: 5%; height: 4%;
+  background: var(--ink); border-radius: 50%;
+}
+.nostril.l { left: 42%; }
+.nostril.r { right: 42%; }
+
+.mouth {
+  position: absolute; top: 54%; left: 50%;
+  transform: translateX(-50%);
+  width: 26%; height: 11%;
+  border: 4px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+/* Colmillos (solo jóvenes y adultos contentos) */
+.tooth {
+  display: none;
+  position: absolute; top: 54%;
+  width: 7%; height: 7%;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  z-index: 2;
+}
+.tooth.l { left: 39%; }
+.tooth.r { right: 39%; }
+/* Colmillos: los T-rex y los adultos cazadores */
+.sp-rex.stage-adult.mood-happy .tooth,
+.sp-rex.stage-adult.mood-neutral .tooth,
+.sp-rex.stage-child.mood-happy .tooth,
+.temper-hunter.mood-happy .tooth,
+.temper-hunter.mood-neutral .tooth { display: block; }
+
+/* Placas de la espalda (asoman detrás de la cabeza) */
+.spikes {
+  position: absolute; left: 50%; top: calc(var(--size) * -.17);
+  transform: translateX(-50%);
+  display: flex; align-items: flex-end;
+  z-index: 0;
+}
+.spikes i {
+  position: relative;
+  width: calc(var(--size) * .17);
+  height: calc(var(--size) * .22);
+  margin: 0 -2px;
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.spikes i::after {
+  content: ''; position: absolute; inset: 6px 4px 0;
+  background: var(--spike);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.spikes i:nth-child(2), .spikes i:nth-child(4) { height: calc(var(--size) * .28); }
+.spikes i:nth-child(3) { height: calc(var(--size) * .34); }
+.stage-baby .spikes { display: none; }
+.stage-child .spikes i:first-child,
+.stage-child .spikes i:last-child { display: none; }
+
+/* Cola */
+.tail {
+  position: absolute; z-index: 0;
+  right: calc(var(--size) * -.3); bottom: 4%;
+  width: calc(var(--size) * .48); height: calc(var(--size) * .26);
+  background: var(--c);
+  border: 4px solid var(--ink);
+  border-radius: 20% 90% 30% 60% / 40% 100% 20% 60%;
+  transform-origin: 0 60%;
+  animation: wag 1.2s ease-in-out infinite;
+}
+.stage-baby .tail { width: calc(var(--size) * .36); right: calc(var(--size) * -.2); }
+
+/* Bracitos de T-rex */
+.arm {
+  position: absolute; z-index: 2; top: 55%;
+  width: calc(var(--size) * .17); height: calc(var(--size) * .12);
+  background: var(--c);
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+}
+.arm.l { left: 4%;  transform: rotate(30deg); }
+.arm.r { right: 4%; transform: rotate(-30deg); }
+
+/* Patas con garritas */
+.foot {
+  position: absolute; z-index: 2;
+  bottom: -9px;
+  width: 28%; height: 16px;
+  background: var(--c);
+  border: 4px solid var(--ink);
+  border-radius: 50% 50% 40% 40%;
+}
+.foot::after {
+  content: ''; position: absolute; left: 12%; right: 12%; bottom: -2px; height: 5px;
+  background: radial-gradient(circle, #fff 0 2px, transparent 2.5px) 0 0 / 33% 100% repeat-x;
+}
+.foot.l { left: 12%; }
+.foot.r { right: 12%; }
+
+/* Cría: todavía con la cáscara en la cabeza */
+.shellhat {
+  display: none;
+  position: absolute; z-index: 3;
+  left: 50%; top: calc(var(--size) * -.1);
+  transform: translateX(-50%) rotate(-8deg);
+  width: 64%; height: calc(var(--size) * .28);
+  background: var(--ink);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 88% 100%, 75% 76%, 62% 100%, 50% 76%, 38% 100%, 25% 76%, 12% 100%, 0 78%);
+}
+.shellhat::after {
+  content: ''; position: absolute; inset: 4px 4px 2px;
+  background: radial-gradient(circle at 30% 40%, #6d8f3c 0 3px, transparent 4px), #f3ecd2;
+  border-radius: inherit;
+  clip-path: inherit;
+}
+.stage-baby .shellhat { display: block; }
+
+/* ====== Expresiones (estado de ánimo) ====== */
+.mood-happy .cheek { opacity: .85; }
+.mood-happy .mouth { width: 32%; height: 16%; background: #d9455f; }
+
+.mood-neutral .mouth {
+  height: 0; width: 22%; top: 62%;
+  border: none; border-top: 4px solid var(--ink); border-radius: 0;
+}
+.mood-neutral .tooth { top: calc(62% + 4px); }
+
+.mood-sad .mouth {
+  top: 60%; height: 10%;
+  border: 4px solid var(--ink); border-bottom: none;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.mood-sad .eye { height: 16%; }
+
+.pet.mood-sick { --c: #c3c49a !important; --spot: #a5a67c !important; animation: shiver .4s linear infinite; }
+.mood-sick .eye { height: 7%; top: 36%; border-radius: 2px; animation: none; }
+.mood-sick .eye::after { display: none; }
+.mood-sick .mouth {
+  top: 62%; height: 0; width: 28%;
+  border: none; border-top: 4px dashed var(--ink); border-radius: 0;
+}
+
+.pet.mood-sleep { animation: breathe 3s ease-in-out infinite; }
+.pet.mood-sleep .tail { animation: none; }
+.mood-sleep .eye { height: 5%; top: 38%; border-radius: 2px; animation: none; }
+.mood-sleep .eye::after { display: none; }
+.mood-sleep .mouth {
+  width: 12%; height: 10%; top: 58%;
+  border: 4px solid var(--ink); border-radius: 50%;
+}
+
+.pet.mood-dead { filter: grayscale(1); opacity: .6; animation: none; }
+.pet.mood-dead .tail { animation: none; }
+.mood-dead .eye { height: 5%; top: 38%; animation: none; }
+.mood-dead .eye::after { display: none; }
+
+/* Hembra: pestañas */
+.g-female .eye::before {
+  content: ''; position: absolute;
+  top: -28%; left: -35%;
+  width: 55%; height: 30%;
+  border-top: 3px solid var(--ink);
+  transform: rotate(-25deg);
+}
+.g-female .eye.r::before { left: auto; right: -35%; transform: rotate(25deg); }
+.g-female.temper-hunter .eye.l, .g-female.temper-hunter .eye.r { box-shadow: none; }
+.mood-sleep .eye::before, .mood-sick .eye::before, .mood-dead .eye::before { display: none; }
+
+/* Animaciones al hacer acciones (en el contenedor) */
+.pet-wrap.anim-jump { animation: jump .8s ease-in-out; }
+.pet-wrap.anim-eat  { animation: chomp .7s ease-in-out; }
+.pet-wrap.anim-no   { animation: shiver .15s linear 4; }
+.pet-wrap.anim-leave  { animation: leave .9s ease-in forwards; }
+.pet-wrap.anim-arrive { animation: arrive .9s ease-out; }
+
+/* ====== Estadísticas: losa de piedra ====== */
+.stats {
+  margin-top: 18px;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(0, 0, 0, .06) 0 3px, transparent 4px) 0 0 / 26px 26px,
+    var(--stone);
+  border: 3px solid var(--ink);
+  border-radius: 14px 18px 12px 16px;
+  padding: 10px 12px;
+  display: grid; gap: 8px;
+  box-shadow: 0 4px 0 var(--ink), inset 0 -4px 0 rgba(0, 0, 0, .1);
+}
+.stat {
+  display: grid;
+  grid-template-columns: 20px 82px 1fr;
+  align-items: center; gap: 6px;
+  font-size: 8px;
+}
+.stat > span:first-child { font-size: 14px; font-family: system-ui, sans-serif; }
+.bar {
+  height: 16px;
+  background: #fffbea;
+  border: 3px solid var(--ink);
+  border-radius: 4px 8px 4px 8px;
+  overflow: hidden;
+}
+.fill {
+  height: 100%; width: 50%;
+  background: var(--col);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2);
+  transition: width .4s;
+}
+.fill.low { animation: blinkText .8s steps(2) infinite; }
+
+/* ====== Botones de piedra ====== */
+.actions {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.actions button {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 10px 0;
+  font-size: 7px;
+  background:
+    radial-gradient(circle at 75% 25%, rgba(0, 0, 0, .08) 0 3px, transparent 4px),
+    radial-gradient(circle at 25% 80%, rgba(0, 0, 0, .06) 0 2px, transparent 3px),
+    var(--stone);
+  border: 3px solid var(--ink);
+  border-radius: 16px 12px 18px 10px;
+  box-shadow: 0 4px 0 var(--ink);
+  transition: transform .05s;
+}
+.actions button:nth-child(even) { border-radius: 12px 18px 10px 16px; }
+.actions .ic { font-size: 22px; font-family: system-ui, sans-serif; }
+.actions button:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--ink); }
+.actions button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ====== Monedas y puntos ====== */
+.coins {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--amber);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-family: var(--font);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.top .coins { margin-left: auto; }
+.coins.points { background: #9ad8c4; margin-left: 0; }
+.sheet-head .coins { box-shadow: none; }
+
+/* ====== Fuera de casa ====== */
+.away {
+  position: absolute; inset: 0 0 22% 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; z-index: 3;
+  text-align: center; font-size: 8px; line-height: 1.6;
+  padding: 0 16px;
+  background: rgba(195, 207, 143, .75);
+}
+.night .away { background: rgba(31, 48, 40, .75); color: #fff; }
+.away p { margin: 0; }
+.away-icon { font-size: 40px; font-family: system-ui, sans-serif; animation: bounce .8s steps(2) infinite; }
+.away-time { font-size: 15px !important; }
+.away-bar {
+  width: 70%; height: 10px;
+  border: 3px solid var(--ink); border-radius: 6px;
+  background: rgba(255, 255, 255, .6); overflow: hidden;
+}
+#away-fill { height: 100%; width: 0; background: var(--amber); transition: width .4s; }
+.away button {
+  margin-top: 4px; padding: 6px 10px; font-size: 8px;
+  background: var(--stone); border: 3px solid var(--ink); border-radius: 10px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+/* ====== Menú inferior: pergamino ====== */
+.sheet {
+  position: fixed; inset: 0;
+  background: rgba(10, 14, 6, .65);
+  display: flex; align-items: flex-end; justify-content: center;
+  z-index: 15;
+}
+.sheet-card {
+  width: min(420px, 100%);
+  max-height: 80vh; overflow-y: auto;
+  background: linear-gradient(#f6ead0, #efdfba);
+  border: 4px solid var(--ink); border-bottom: none;
+  border-radius: 22px 22px 0 0;
+  padding: 16px 16px 24px;
+  animation: slideUp .25s ease-out;
+}
+.sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 12px; }
+.sheet-note { font-size: 8px; line-height: 1.7; margin: 0 0 10px; opacity: .8; }
+.section-title { font-size: 9px; margin: 14px 0 8px; color: #6b4a16; }
+.row {
+  display: grid; grid-template-columns: 34px 1fr auto;
+  align-items: center; gap: 10px;
+  width: 100%; text-align: left;
+  padding: 10px; margin-bottom: 8px;
+  background: #fffaf0;
+  border: 3px solid var(--ink); border-radius: 12px 14px 10px 14px;
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 9px;
+}
+.row:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+.row:disabled { opacity: .5; cursor: not-allowed; }
+.r-icon { font-size: 24px; font-family: system-ui, sans-serif; text-align: center; }
+.r-main { display: flex; flex-direction: column; gap: 5px; }
+.r-info { font-size: 11px; font-family: system-ui, sans-serif; opacity: .85; }
+.r-reason { font-size: 7px; color: #b3261e; }
+.r-price { font-size: 9px; white-space: nowrap; }
+.code-box {
+  width: 100%; box-sizing: border-box; margin: 0 0 10px;
+  padding: 8px; resize: vertical;
+  background: #fffaf0; border: 3px solid var(--ink); border-radius: 10px;
+  font: 10px/1.4 ui-monospace, monospace; word-break: break-all;
+}
+.cloud-code {
+  text-align: center; margin: 0 0 10px; padding: 12px;
+  background: #fffaf0; border: 3px dashed var(--ink); border-radius: 12px;
+}
+.cloud-code small { display: block; font-size: 8px; opacity: .7; margin-bottom: 6px; }
+.cloud-code b { font-size: 15px; letter-spacing: 1px; user-select: all; }
+.code-input {
+  width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px;
+  background: #fffaf0; border: 3px solid var(--ink); border-radius: 10px;
+  font: 16px ui-monospace, monospace; text-transform: uppercase; text-align: center;
+}
+.code-err { margin: 0 0 8px; line-height: 1.6; }
+.pts-bar {
+  height: 12px; margin: -4px 0 6px;
+  background: #fffaf0; border: 3px solid var(--ink); border-radius: 8px; overflow: hidden;
+}
+.pts-bar div { height: 100%; background: #3fae8a; transition: width .4s; }
+
+/* ====== Ventanas (nacimiento y fósil) ====== */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(10, 14, 6, .8);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; z-index: 20;
+}
+.card {
+  background: linear-gradient(#f6ead0, #efdfba);
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 300px;
+  text-align: center;
+  font-size: 10px; line-height: 1.8;
+  box-shadow: 0 0 0 4px #8a5a22;
+}
+.ghost { font-size: 52px; animation: bounce 1.4s ease-in-out infinite; }
+
+.setup-card { max-width: 340px; }
+.setup-card h2 { font-size: 12px; margin: 0 0 8px; }
+.setup-card p { margin: 12px 0 6px; }
+.name-row { display: flex; gap: 8px; }
+.name-row input {
+  flex: 1; min-width: 0;
+  font-family: var(--font); font-size: 12px;
+  padding: 10px; border: 3px solid var(--ink); border-radius: 10px;
+  background: #fffaf0;
+}
+.name-row button { border: 3px solid var(--ink); border-radius: 10px; background: var(--stone); font-size: 18px; padding: 0 10px; }
+.gender-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gender {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 6px;
+  background: var(--stone);
+  border: 3px solid var(--ink); border-radius: 14px;
+  font-size: 9px;
+}
+.gender small { font-family: system-ui, sans-serif; font-size: 11px; line-height: 1.3; }
+.gender .pro { color: #1f6b2e; }
+.gender .con { color: #b3261e; }
+.gsym { font-size: 26px; font-family: system-ui, sans-serif; }
+.gender.selected { background: var(--amber); box-shadow: 0 0 0 3px #fffaf0, 0 0 0 6px var(--ink); }
+.big-btn {
+  margin-top: 14px;
+  padding: 12px 16px;
+  font-size: 10px;
+  background: var(--amber);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.big-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Diálogo del juego (reemplaza confirm/prompt) */
+#ask { z-index: 30; }
+.ask-card p { margin: 0 0 6px; }
+#ask-input {
+  width: 100%; box-sizing: border-box; margin-top: 8px;
+  font-family: var(--font); font-size: 12px;
+  padding: 10px; border: 3px solid var(--ink); border-radius: 10px; background: #fffaf0;
+}
+.ask-btns { display: flex; gap: 10px; justify-content: center; }
+.ask-no { background: var(--stone); }
+
+/* Pantallas bajitas */
+@media (max-height: 720px) {
+  .screen { height: 205px; }
+  .stats { gap: 6px; padding: 8px 10px; }
+  .brand { margin-bottom: 6px; }
+}
+
+/* ====== Animaciones ====== */
+@keyframes bounce  { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.04, .96); } }
+@keyframes shiver  { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes blink   { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes jump    { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-50px) rotate(-10deg); } 60% { transform: translateY(-50px) rotate(10deg); } }
+@keyframes chomp   { 0%, 100% { transform: scale(1); } 25%, 75% { transform: scale(1.12, .88); } 50% { transform: scale(.94, 1.06); } }
+@keyframes wobble  { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes shake   { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(6deg); } }
+@keyframes floatUp { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-70px); opacity: 0; } }
+@keyframes pop     { from { transform: translateX(-50%) scale(.6); } to { transform: translateX(-50%) scale(1); } }
+@keyframes flash   { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(2.2); } }
+@keyframes blinkText { 50% { opacity: .35; } }
+@keyframes leave   { to { transform: translateX(240px); } }
+@keyframes arrive  { from { transform: translateX(-240px); } to { transform: translateX(0); } }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes wag     { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(10deg); } }
+@keyframes glow    { 0%, 100% { opacity: .85; } 50% { opacity: 1; box-shadow: 0 0 16px 6px rgba(255, 140, 40, .7); } }
+@keyframes smoke   { from { transform: translate(0, 0) scale(.6); opacity: .8; } to { transform: translate(14px, -46px) scale(2); opacity: 0; } }
+@keyframes fly     { from { transform: translateX(0); } to { transform: translateX(440px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* =========================================================
+   Especies (se eligen al nacer y se ven en todas las etapas)
+   rex = el diseño base de arriba (placas en la espalda)
+   ========================================================= */
+.frill, .horns { display: none; position: absolute; }
+.stage-label { cursor: pointer; }
+.sp-trike .shellhat, .sp-brachio .shellhat, .sp-ptero .shellhat { display: none !important; }
+
+/* ---- 🦏 Triceratops: gola y tres cuernos ---- */
+.sp-trike .spikes { display: none; }
+.sp-trike .frill {
+  display: block; z-index: 0;
+  left: -14%; top: calc(var(--size) * -.2);
+  width: 128%; height: calc(var(--size) * .72);
+  background:
+    radial-gradient(circle at 20% 55%, rgba(0, 0, 0, .15) 0 6%, transparent 7%),
+    radial-gradient(circle at 50% 30%, rgba(0, 0, 0, .15) 0 6%, transparent 7%),
+    radial-gradient(circle at 80% 55%, rgba(0, 0, 0, .15) 0 6%, transparent 7%),
+    var(--spike);
+  border: 4px solid var(--ink);
+  border-radius: 50% 50% 10% 10% / 100% 100% 0 0;
+}
+.sp-trike .horns { display: block; inset: 0; z-index: 3; pointer-events: none; }
+.sp-trike .horns i {
+  position: absolute;
+  width: calc(var(--size) * .11); height: calc(var(--size) * .3);
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.sp-trike .horns i::after {
+  content: ''; position: absolute; inset: 5px 3px 0;
+  background: #fff3d6;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.sp-trike .horns i:nth-child(1) { left: 20%; top: calc(var(--size) * -.14); transform: rotate(-12deg); }
+.sp-trike .horns i:nth-child(2) { right: 20%; top: calc(var(--size) * -.14); transform: rotate(12deg); }
+.sp-trike .horns i:nth-child(3) { left: 50%; top: calc(var(--size) * .3); height: calc(var(--size) * .13); transform: translateX(-50%); }
+.sp-trike.stage-baby .horns i:nth-child(1), .sp-trike.stage-baby .horns i:nth-child(2) { height: calc(var(--size) * .18); top: calc(var(--size) * -.04); }
+
+/* ---- 🦕 Braquiosaurio: alto, cuello largo y cola larga ---- */
+.sp-brachio .spikes { display: none; }
+.sp-brachio .body {
+  height: calc(var(--size) * 1.18);
+  border-radius: 42% 42% 40% 40% / 30% 30% 70% 70%;
+}
+.sp-brachio .eye { top: 18%; height: 14%; }
+.sp-brachio .nostril { top: 32%; }
+.sp-brachio .mouth { top: 37%; }
+.sp-brachio.mood-neutral .mouth, .sp-brachio.mood-sick .mouth { top: 42%; }
+.sp-brachio.mood-sad .mouth { top: 40%; }
+.sp-brachio .cheek { top: 33%; }
+.sp-brachio .belly { height: 30%; }
+.sp-brachio .arm { top: 62%; }
+.sp-brachio .tail { width: calc(var(--size) * .62); right: calc(var(--size) * -.42); }
+.sp-brachio .tooth { top: 37% !important; }
+.sp-brachio .horns { display: block; left: 50%; top: calc(var(--size) * -.08); transform: translateX(-50%); z-index: 2; }
+.sp-brachio .horns i { display: none; }
+.sp-brachio .horns i:first-child {
+  display: block;
+  width: calc(var(--size) * .3); height: calc(var(--size) * .16);
+  background: var(--spot);
+  border: 4px solid var(--ink);
+  border-radius: 50% 50% 20% 20%;
+}
+
+/* ---- 🦅 Pterodáctilo: alas y cresta ---- */
+.sp-ptero .spikes { display: none; }
+.sp-ptero .arm {
+  z-index: 0; top: 14%;
+  width: calc(var(--size) * .62); height: calc(var(--size) * .46);
+  background:
+    repeating-linear-gradient(115deg, transparent 0 10px, rgba(0, 0, 0, .12) 10px 12px),
+    var(--spot);
+  animation: flap 1s ease-in-out infinite;
+}
+.sp-ptero .arm.l { left: -42%; border-radius: 100% 10% 30% 80% / 80% 10% 60% 60%; transform-origin: 100% 40%; }
+.sp-ptero .arm.r { right: -42%; border-radius: 10% 100% 80% 30% / 10% 80% 60% 60%; transform-origin: 0 40%; animation-name: flapR; }
+.sp-ptero .horns { display: block; left: 52%; top: calc(var(--size) * -.2); z-index: 0; }
+.sp-ptero .horns i { display: none; }
+.sp-ptero .horns i:first-child {
+  display: block;
+  width: calc(var(--size) * .2); height: calc(var(--size) * .42);
+  background: var(--ink);
+  clip-path: polygon(30% 0, 100% 100%, 0 100%);
+  transform: rotate(35deg);
+}
+.sp-ptero .horns i:first-child::after {
+  content: ''; position: absolute; inset: 6px 4px 0 3px;
+  background: var(--spike);
+  clip-path: polygon(30% 0, 100% 100%, 0 100%);
+}
+.sp-ptero .mouth { width: 22%; }
+.sp-ptero .tooth { display: none !important; }
+.sp-ptero .tail { width: calc(var(--size) * .3); right: calc(var(--size) * -.16); }
+.mood-sleep.sp-ptero .arm, .mood-dead.sp-ptero .arm { animation: none; }
+
+/* ---- 🦎 Estegosaurio: placas grandes desde chiquito y cola con púas ---- */
+.sp-stego .spikes { display: flex !important; top: calc(var(--size) * -.26); }
+.sp-stego .spikes i { display: block !important; width: calc(var(--size) * .2); height: calc(var(--size) * .26); margin: 0 -1px; }
+.sp-stego .spikes i:nth-child(2), .sp-stego .spikes i:nth-child(4) { height: calc(var(--size) * .34); }
+.sp-stego .spikes i:nth-child(3) { height: calc(var(--size) * .4); }
+.sp-stego .spikes i, .sp-stego .spikes i::after { clip-path: polygon(50% 0, 100% 45%, 82% 100%, 18% 100%, 0 45%); }
+.sp-stego.stage-baby .spikes i:first-child, .sp-stego.stage-baby .spikes i:last-child { display: none !important; }
+.sp-stego .tail::after {
+  content: ''; position: absolute; right: 8%; top: -55%;
+  width: 46%; height: 60%;
+  background: var(--ink);
+  clip-path: polygon(0 100%, 18% 0, 36% 100%, 64% 100%, 82% 0, 100% 100%);
+}
+.sp-stego .shellhat { top: calc(var(--size) * -.06); z-index: 4; }
+
+/* ---- 🐊 Espinosaurio: gran vela en la espalda, hocico largo y cola de remo ---- */
+.sp-spino .spikes { display: none; }
+.sp-spino .shellhat { display: none !important; }
+.sp-spino .frill {
+  display: block; z-index: 0;
+  left: 6%; top: calc(var(--size) * -.42);
+  width: 88%; height: calc(var(--size) * .8);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--size) * .08), rgba(0, 0, 0, .22) calc(var(--size) * .08) calc(var(--size) * .1)),
+    linear-gradient(var(--spike), hsl(var(--sh) 80% 48%));
+  border: 4px solid var(--ink);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.sp-spino.stage-baby .frill { top: calc(var(--size) * -.22); height: calc(var(--size) * .5); left: 18%; width: 64%; }
+/* hocico largo de comedor de peces */
+.sp-spino .body::after {
+  content: ''; position: absolute; z-index: 1;
+  left: 34%; top: 44%;
+  width: 32%; height: 22%;
+  background: var(--c);
+  border: 3px solid var(--ink);
+  border-radius: 40% 40% 50% 50%;
+}
+.sp-spino .nostril { top: 47%; z-index: 2; }
+.sp-spino .mouth { top: 60%; width: 24%; z-index: 2; }
+.sp-spino.mood-neutral .mouth, .sp-spino.mood-sick .mouth { top: 66%; }
+.sp-spino.mood-sad .mouth { top: 64%; }
+.sp-spino .tooth { top: 60% !important; z-index: 3; }
+.sp-spino.mood-happy .tooth, .sp-spino.mood-neutral .tooth { display: block; }
+.sp-spino .cheek { top: 44%; }
+.sp-spino .tail {
+  width: calc(var(--size) * .55); right: calc(var(--size) * -.36);
+  border-radius: 10% 80% 80% 10% / 30% 100% 100% 30%;
+}
+
+/* =========================================================
+   Temperamentos (al evolucionar de adulto)
+   ========================================================= */
+.badge {
+  display: none;
+  position: absolute; z-index: 4;
+  right: -8%; top: -2%;
+  font-size: calc(var(--size) * .2);
+  font-family: system-ui, sans-serif;
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.stage-adult[class*="temper-"] .badge { display: block; }
+.temper-hunter .badge::before   { content: '🔥'; }
+.temper-sly .badge::before      { content: '🌙'; }
+.temper-guardian .badge::before { content: '🛡️'; }
+.temper-sage .badge::before     { content: '🍃'; }
+.temper-grumpy .badge::before   { content: '💢'; }
+
+/* Astuto: mirada entrecerrada */
+.temper-sly.mood-happy .eye, .temper-sly.mood-neutral .eye { height: 12%; top: calc(28% + 4%); border-radius: 50% 50% 40% 40% / 30% 30% 70% 70%; }
+.sp-brachio.temper-sly.mood-happy .eye, .sp-brachio.temper-sly.mood-neutral .eye { top: 20%; }
+/* Guardián: pintura de guerra */
+.temper-guardian .cheek {
+  opacity: 1 !important;
+  height: 8%;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 6px);
+  border-radius: 2px;
+}
+/* Sabio: mejillas suaves y placas verdes */
+.pet.temper-sage { --sh: 120; }
+.temper-sage .cheek { opacity: .6; }
+/* Gruñón: sin color, placas rotas y ceño fruncido */
+.pet.temper-grumpy { --sat: 12%; --spike: hsl(var(--sh) 12% 45%); }
+.temper-grumpy .spikes i:nth-child(2) { height: calc(var(--size) * .14) !important; }
+.temper-grumpy .spikes i:nth-child(4) { height: calc(var(--size) * .18) !important; }
+.pet.temper-grumpy .eye.l { box-shadow: -2px -8px 0 -1px var(--ink); }
+.pet.temper-grumpy .eye.r { box-shadow: 2px -8px 0 -1px var(--ink); }
+.temper-grumpy .cheek { display: none; }
+
+/* =========================================================
+   Pantalla de creación: especie y color
+   ========================================================= */
+.setup-card { max-height: 92vh; overflow-y: auto; }
+.species-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.species {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 2px 8px;
+  background: var(--stone);
+  border: 3px solid var(--ink); border-radius: 12px;
+  font-size: 6px;
+  overflow: hidden;
+}
+.species-art {
+  height: 74px; width: 100%;
+  display: flex; justify-content: center; align-items: flex-end;
+  padding-bottom: 8px;
+}
+.species-art .pet { transform: scale(.5); transform-origin: bottom center; animation: none; flex: none; }
+.species.selected { background: var(--amber); box-shadow: 0 0 0 3px #fffaf0, 0 0 0 6px var(--ink); }
+.trait { font-family: system-ui, sans-serif; font-size: 12px !important; line-height: 1.35; min-height: 32px; }
+.color-pick { display: flex; justify-content: center; gap: 10px; }
+.swatch {
+  width: 52px; height: 40px;
+  border: 3px solid var(--ink); border-radius: 12px;
+  box-shadow: 0 3px 0 var(--ink);
+  position: relative;
+}
+.swatch span {
+  position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%);
+  font-size: 6px; white-space: nowrap; color: var(--ink);
+}
+.color-pick { margin-bottom: 18px; }
+.swatch.selected { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 6px var(--ink); transform: translateY(-2px); }
+
+
+/* ---- Pantalla de evolución ---- */
+.evolve-card { position: relative; overflow: hidden; max-width: 320px; }
+.evolve-card > * { position: relative; }
+.evolve-card h2 { font-size: 12px; line-height: 1.6; margin: 6px 0; }
+.evolve-card .ghost { font-size: 64px; animation: jump 1.2s ease-in-out infinite; }
+.evolve-card .perk {
+  background: #fffaf0; border: 3px dashed var(--ink); border-radius: 10px;
+  padding: 8px; font-size: 9px;
+}
+.evolve-rays {
+  position: absolute !important; inset: -50%;
+  background: repeating-conic-gradient(rgba(255, 178, 63, .35) 0 10deg, transparent 10deg 20deg);
+  animation: spin 12s linear infinite;
+}
+
+@keyframes flap  { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-14deg); } }
+@keyframes flapR { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(14deg); } }
+@keyframes spin  { to { transform: rotate(360deg); } }
+.evolve-card #evolve-icon {
+  display: flex; justify-content: center; align-items: flex-end;
+  height: 165px; padding-top: 30px; margin-bottom: 16px;
+  animation: none;
+}
+.evolve-card #evolve-icon .pet { transform: scale(.85); transform-origin: bottom; }
+
+/* Especies bloqueadas en la creación */
+.species.locked { opacity: .55; filter: grayscale(.85); }
+.species.locked b { color: #6b4a16; }
+
+/* ====== Pestañas de dinos y nido (Fase 2) ====== */
+.tabs {
+  display: flex; gap: 6px;
+  overflow-x: auto; scrollbar-width: none;
+  margin: -2px 0 8px; padding: 2px 2px 5px;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--stone-dark);
+  border: 3px solid var(--ink);
+  border-radius: 10px 12px 9px 11px;
+  padding: 5px 8px;
+  font-size: 8px;
+  box-shadow: 0 3px 0 var(--ink);
+  white-space: nowrap;
+}
+.tab .t-ic { font-family: system-ui, sans-serif; font-size: 14px; }
+.tab.on { background: var(--amber); }
+.tab.dead { opacity: .6; }
+.tab .t-alert { font-family: system-ui, sans-serif; font-size: 11px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.tab.nest { background: #c9b48a; }
+.tab:active { transform: translateY(3px); box-shadow: none; }
+
+/* Huevo del nido: se muestra lo que salió */
+.reveal { display: flex; flex-direction: column; align-items: center; }
+.reveal .species-art { height: 90px; }
+.reveal .species-art .pet { transform: scale(.62); }
+.reveal .trait { text-align: center; }
+
+/* ====== Crías con patrón (Fase 3) ======
+   --h2/--sat2 = color del otro padre; --p2 = color de las manchas o rayas */
+.pet {
+  --h2: var(--h); --sat2: var(--sat);
+  --p2: hsl(var(--h2) var(--sat2) calc(var(--l) - 15%));
+}
+.pet.mood-sick { --p2: #a5a67c; }
+/* 🐾 Dálmata: manchas grandes del color del otro padre */
+.pet.pat-dalmatian .body,
+.pet.pat-dalmatian .tail {
+  background:
+    radial-gradient(circle at 22% 24%, var(--p2) 0 8%, transparent 9%),
+    radial-gradient(circle at 76% 14%, var(--p2) 0 6%, transparent 7%),
+    radial-gradient(circle at 86% 52%, var(--p2) 0 9%, transparent 10%),
+    radial-gradient(circle at 10% 60%, var(--p2) 0 7%, transparent 8%),
+    radial-gradient(circle at 52% 6%, var(--p2) 0 6%, transparent 7%),
+    radial-gradient(circle at 34% 88%, var(--p2) 0 7%, transparent 8%),
+    radial-gradient(circle at 70% 90%, var(--p2) 0 5%, transparent 6%),
+    var(--c);
+}
+/* 🐯 Tigre: rayas del color del otro padre */
+.pet.pat-tiger .body,
+.pet.pat-tiger .tail {
+  background:
+    repeating-linear-gradient(100deg,
+      transparent 0 calc(var(--size) * .1),
+      var(--p2) calc(var(--size) * .1) calc(var(--size) * .15)),
+    var(--c);
+}

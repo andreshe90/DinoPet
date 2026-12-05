@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c2b12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>DinoPet</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="DinoPet">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="device">
+    <div class="brand">
+      <button id="btn-reset" class="mini" title="Empezar de nuevo" aria-label="Empezar de nuevo">⟲</button>
+      <span class="brand-text">🌋 DINO<span>·</span>PET 🦴</span>
+      <span class="mini-group">
+        <button id="btn-market" class="mini" title="Mercado" aria-label="Mercado">🏪</button>
+        <button id="btn-save" class="mini" title="Guardar y copiar partida" aria-label="Guardar y copiar partida">💾</button>
+      </span>
+    </div>
+    <!-- Parte superior: nombre, monedas y reinicio -->
+    <header class="top">
+      <button id="pet-name" class="name" title="Toca para cambiar el nombre">Rex</button>
+      <span class="coins" title="Monedas">🪙 <b id="coins">0</b></span>
+      <span class="coins points" title="Puntos de actividad">⭐ <b id="points">0</b></span>
+    </header>
+    <div class="info">
+      <span id="stage-label" class="stage-label" title="Toca para ver en qué se está convirtiendo">Huevo</span>
+      <span id="age-label">Edad 0s</span>
+    </div>
+    <!-- Pestañas: tus dinos y el nido de huevos -->
+    <nav id="tabs" class="tabs hidden" aria-label="Tus dinos"></nav>
+
+    <!-- Pantalla del dispositivo -->
+    <section id="screen" class="screen">
+      <div class="stars"></div>
+      <!-- Paisaje jurásico: volcán, montañas y palmeras -->
+      <div class="scenery" aria-hidden="true">
+        <div class="mountains"></div>
+        <div class="volcano"><div class="lava"></div><i class="smoke s1"></i><i class="smoke s2"></i><i class="smoke s3"></i></div>
+        <span class="palm p1">🌴</span><span class="palm p2">🌴</span>
+        <i class="ptero"></i>
+        <!-- 🎄 Navidad (solo del 24/12 al 26/12): árbol de fondo -->
+        <div class="xmas-tree"><span class="tree">🎄</span><i class="light l1"></i><i class="light l2"></i><i class="light l3"></i><i class="light l4"></i><i class="light l5"></i></div>
+      </div>
+      <!-- 🎅 Papá Noel cruza el cielo de vez en cuando (en Navidad) -->
+      <button id="santa" class="santa" aria-label="Papá Noel"><span class="reindeer">🦌🦌</span><span class="sleigh">🛷<span class="claus">🎅</span></span><span class="sparkle">✨</span></button>
+      <div id="bubble" class="bubble hidden"></div>
+      <p id="egg-hint" class="hint">¡Toca el huevo!</p>
+
+      <div class="stage-area">
+        <div id="egg" class="egg crack-0">
+          <div class="crack c1"></div>
+          <div class="crack c2"></div>
+          <div class="crack c3"></div>
+        </div>
+
+        <div id="pet-wrap" class="pet-wrap hidden">
+          <!-- El dinosaurio, dibujado solo con CSS -->
+          <div id="pet" class="pet stage-baby mood-happy">
+            <div class="tail"></div>
+            <div class="spikes"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="body">
+              <div class="belly"></div>
+              <div class="eye l"></div>
+              <div class="eye r"></div>
+              <div class="cheek l"></div>
+              <div class="cheek r"></div>
+              <div class="nostril l"></div>
+              <div class="nostril r"></div>
+              <div class="mouth"></div>
+              <div class="tooth l"></div>
+              <div class="tooth r"></div>
+            </div>
+            <div class="shellhat"></div>
+            <div class="frill"></div>
+            <div class="horns"><i></i><i></i><i></i></div>
+            <div class="badge"></div>
+            <div class="arm l"></div>
+            <div class="arm r"></div>
+            <div class="foot l"></div>
+            <div class="foot r"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuando sale de casa (parque, escuela, trabajo...) -->
+      <div id="away" class="away hidden">
+        <div id="away-icon" class="away-icon">🌳</div>
+        <p id="away-place"></p>
+        <p id="away-time" class="away-time">00:00</p>
+        <div class="away-bar"><div id="away-fill"></div></div>
+        <button id="btn-callback">📣 Llamar</button>
+      </div>
+
+      <div class="ground"></div>
+      <div id="status" class="status"></div>
+    </section>
+
+    <!-- Barras de estadísticas -->
+    <section class="stats">
+      <div class="stat"><span>🍖</span><span>Hambre</span><div class="bar"><div id="bar-hunger" class="fill" style="--col:#ffb347"></div></div></div>
+      <div class="stat"><span>⚡</span><span>Energía</span><div class="bar"><div id="bar-energy" class="fill" style="--col:#5bc0ff"></div></div></div>
+      <div class="stat"><span>💖</span><span>Felicidad</span><div class="bar"><div id="bar-happiness" class="fill" style="--col:#ff6fb5"></div></div></div>
+      <div class="stat"><span>➕</span><span>Salud</span><div class="bar"><div id="bar-health" class="fill" style="--col:#4ade80"></div></div></div>
+    </section>
+
+    <!-- Botones de cuidado -->
+    <nav class="actions">
+      <button id="btn-feed"><span class="ic">🍖</span><span class="lb">Comida</span></button>
+      <button id="btn-sleep"><span class="ic">🌙</span><span class="lb">Dormir</span></button>
+      <button id="btn-play"><span class="ic">🦴</span><span class="lb">Jugar</span></button>
+      <button id="btn-cure"><span class="ic">🌿</span><span class="lb">Curar</span></button>
+    </nav>
+  </main>
+
+  <!-- Menú que sube desde abajo (tienda, actividades, botiquín) -->
+  <div id="sheet" class="sheet hidden">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <h2 id="sheet-title">Menú</h2>
+        <span class="coins">🪙 <b id="sheet-coins">0</b></span>
+        <button id="sheet-close" class="reset" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="sheet-list"></div>
+    </div>
+  </div>
+
+  <!-- Al nacer: nombre y sexo -->
+  <div id="setup" class="overlay hidden">
+    <div class="card setup-card">
+      <h2 id="setup-title">¡Nació tu dinosaurio! 🦖</h2>
+      <p>¿Cómo se llamará?</p>
+      <div class="name-row">
+        <input id="setup-name" maxlength="10" autocomplete="off" placeholder="Nombre">
+        <button id="setup-dice" title="Nombre al azar">🎲</button>
+      </div>
+      <!-- Huevo del nido: ya viene con especie, color y sexo -->
+      <div id="setup-reveal" class="reveal hidden">
+        <div id="reveal-art" class="species-art"></div>
+        <p id="reveal-text" class="trait"></p>
+      </div>
+      <div id="setup-choices">
+      <p>¿Qué especie es?</p>
+      <div id="species-pick" class="species-pick"></div>
+      <p id="species-trait" class="trait"></p>
+      <p>¿De qué color?</p>
+      <div id="color-pick" class="color-pick"></div>
+      <p>¿Macho o hembra?</p>
+      <div class="gender-pick">
+        <button class="gender" data-g="male">
+          <span class="gsym">♂</span><b>Macho</b>
+          <small class="pro">⚡ Se cansa menos</small>
+          <small class="con">🍖 Le da hambre más rápido</small>
+        </button>
+        <button class="gender" data-g="female">
+          <span class="gsym">♀</span><b>Hembra</b>
+          <small class="pro">🍖 Aguanta más sin comer</small>
+          <small class="con">⚡ Se cansa más rápido</small>
+        </button>
+      </div>
+      </div>
+      <button id="setup-ok" class="big-btn" disabled>¡Listo!</button>
+    </div>
+  </div>
+
+  <!-- Al hacerse adulto: en qué dino se convirtió -->
+  <div id="evolve" class="overlay hidden">
+    <div class="card evolve-card">
+      <div class="evolve-rays"></div>
+      <div id="evolve-icon" class="ghost">🦖</div>
+      <h2 id="evolve-title"></h2>
+      <p id="evolve-why"></p>
+      <p id="evolve-perk" class="perk"></p>
+      <button id="evolve-ok" class="big-btn">¡Genial! 🦴</button>
+    </div>
+  </div>
+
+  <!-- Pantalla que aparece si el dinosaurio muere -->
+  <div id="overlay" class="overlay hidden">
+    <div class="card">
+      <div class="ghost">🦴</div>
+      <p id="overlay-title"></p>
+      <p id="overlay-text"></p>
+      <button id="btn-restart" class="big-btn">Nuevo huevo 🥚</button>
+    </div>
+  </div>
+
+  <div id="ask" class="overlay hidden">
+    <div class="card ask-card">
+      <p id="ask-text"></p>
+      <input id="ask-input" class="hidden" maxlength="10" autocomplete="off">
+      <div class="ask-btns">
+        <button id="ask-no" class="big-btn ask-no">No</button>
+        <button id="ask-ok" class="big-btn">Sí</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
