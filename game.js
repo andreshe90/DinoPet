@@ -1438,17 +1438,26 @@ async function exportCode() {
   return 'DINOPET1:' + bytesToB64(bytes);
 }
 // Lee un código pegado (puede venir con el texto del mensaje de WhatsApp alrededor)
+// Lee un código ya limpio. Devuelve null si no se puede leer.
+async function decodeSave(kind, b64) {
+  try {
+    let bytes = b64ToBytes(b64);
+    if (kind === '2') bytes = await pipeBytes(bytes, new DecompressionStream('deflate-raw'));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { return null; }
+}
+// Lee un código pegado. Ignora el texto de alrededor: el mensaje de WhatsApp, espacios,
+// saltos de línea o algo pegado por error justo después del código (ej. "…Q8=Q40.00").
 async function readCode(text) {
-  const m = String(text || '').replace(/\s+/g, '').match(/DINOPET([12]):([A-Za-z0-9+/=]+)/);
+  const m = String(text || '').replace(/\s+/g, '').match(/DINOPET([12]):([A-Za-z0-9+/]+={0,2})/);
   if (!m) throw new Error('No encontré ningún código de DinoPet en lo que pegaste.');
-  let bytes;
-  try { bytes = b64ToBytes(m[2]); } catch (e) { throw new Error('El código está cortado o incompleto.'); }
-  if (m[1] === '2') {
-    if (typeof DecompressionStream !== 'function') throw new Error('Este celular es muy antiguo para leer este código.');
-    try { bytes = await pipeBytes(bytes, new DecompressionStream('deflate-raw')); } catch (e) { throw new Error('El código está cortado o incompleto.'); }
+  if (m[1] === '2' && typeof DecompressionStream !== 'function') throw new Error('Este celular es muy antiguo para leer este código.');
+  // Si no se lee, prueba quitando hasta 16 letras del final (texto pegado sin espacio)
+  let data = null;
+  for (let cut = 0; cut <= 16 && !data && m[2].length - cut > 8; cut++) {
+    data = await decodeSave(m[1], m[2].slice(0, m[2].length - cut));
   }
-  let data;
-  try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error('El código está dañado.'); }
+  if (!data) throw new Error('El código está cortado o incompleto.');
   const g = data && data.game;
   if (!g || !Array.isArray(g.dinos) || typeof g.coins !== 'number') throw new Error('El código no es una partida válida.');
   return data;
@@ -1460,7 +1469,7 @@ async function importCode(text, { cloudCode = null, intro = '' } = {}) {
   const names = alive.map((d) => d.name || '🥚').slice(0, 4).join(', ') + (alive.length > 4 ? '…' : '');
   const when = new Date(data.at || Date.now()).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ok = await ask(`${intro}¿Cargar esta partida? Copia del ${when}: ${alive.length} dino(s) (${names}), ${g.coins} 🪙 y ${(g.nest || []).length} huevo(s) en el nido. ⚠️ Reemplaza la partida de este celular.`, { ok: 'Cargar', no: 'Cancelar' });
-  if (!ok) return;
+  if (!ok) return false;
   // Respaldo de la partida actual, por si acaso
   try { localStorage.setItem(CONFIG.GAME_KEY + '-antes-de-cargar', JSON.stringify(game)); } catch (e) { /* nada */ }
   progress = Object.assign(newProgress(), data.progress || {});
@@ -1469,9 +1478,10 @@ async function importCode(text, { cloudCode = null, intro = '' } = {}) {
   // El tiempo que la copia pasó viajando por WhatsApp no cuenta: sigue desde donde se copió
   game = Object.assign(newGame(), g, { lastSaved: Date.now() });
   save();
-  if (cloudCode) setCloudCode(cloudCode);
+  if (cloudCode) { setCloudCode(cloudCode); try { sessionStorage.setItem('dinopet-de-la-nube', '1'); } catch (e) { /* nada */ } }
   closeSheet();
   location.reload();
+  return true;
 }
 
 /* ---------- ☁️ Guardado en la nube (V2.0) ---------- */
@@ -1479,9 +1489,14 @@ async function importCode(text, { cloudCode = null, intro = '' } = {}) {
 // Se guarda en Firestore como texto (el mismo código DINOPET2 de la copia por WhatsApp).
 const CLOUD_CODE_KEY = 'dinopet-cloud-code';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I para no confundirse
-const cloud = { code: null, lastUp: 0, busy: false, again: false, error: '' };
+// version = marca de la nube de la última partida que este aparato vio o guardó.
+// Cada guardado solo se acepta si la nube sigue en esa marca: si otro aparato guardó antes,
+// la nube lo rechaza y aquí se pregunta qué hacer (así un aparato nunca pisa a otro).
+const cloud = { code: null, lastUp: 0, busy: false, again: false, error: '', version: null, paused: false, checking: false };
 try { cloud.code = localStorage.getItem(CLOUD_CODE_KEY); } catch (e) { /* nada */ }
 const cloudOn = () => !!CONFIG.CLOUD.projectId;
+// La nube se activa recién cuando nace el primer dino (así no se llena de partidas vacías)
+const hasHatched = () => game.dinos.some((d) => d.setupDone);
 
 function newCloudCode() {
   const r = crypto.getRandomValues(new Uint8Array(8));
@@ -1498,21 +1513,26 @@ function setCloudCode(code) {
   cloud.code = code;
   try { localStorage.setItem(CLOUD_CODE_KEY, code); } catch (e) { /* nada */ }
 }
-function cloudUrl(code) {
+function cloudUrl(code, extra = {}) {
   const { projectId, apiKey } = CONFIG.CLOUD;
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/partidas/${encodeURIComponent(code)}` +
-    (apiKey ? `?key=${encodeURIComponent(apiKey)}` : '');
+  const q = new URLSearchParams(extra);
+  if (apiKey) q.set('key', apiKey);
+  const qs = q.toString();
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/partidas/${encodeURIComponent(code)}` + (qs ? '?' + qs : '');
 }
 async function cloudGet(code) {
-  const r = await fetch(cloudUrl(code));
+  const r = await fetch(cloudUrl(code), { cache: 'no-store' });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error('La nube respondió ' + r.status);
-  const f = (await r.json()).fields || {};
-  return { save: (f.save && f.save.stringValue) || '', updatedAt: Number((f.updatedAt && f.updatedAt.integerValue) || 0) };
+  const j = await r.json();
+  const f = j.fields || {};
+  return { save: (f.save && f.save.stringValue) || '', updatedAt: Number((f.updatedAt && f.updatedAt.integerValue) || 0), version: j.updateTime || null };
 }
+const fmtWhen = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
 // Sube la partida. keepalive = se termina de enviar aunque cierres la app
 async function cloudUpload({ keepalive = false } = {}) {
-  if (!cloudOn() || !cloud.code) return false;
+  if (!cloudOn() || !cloud.code || cloud.paused) return false;
   if (cloud.busy) { cloud.again = true; return false; } // ya está subiendo: se repite al terminar
   cloud.busy = true;
   try {
@@ -1522,8 +1542,19 @@ async function cloudUpload({ keepalive = false } = {}) {
       updatedAt: { integerValue: String(now) },
       v: { integerValue: '1' },
     } });
-    const r = await fetch(cloudUrl(cloud.code), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body, keepalive });
-    if (!r.ok) throw new Error('La nube respondió ' + r.status);
+    // Seguro: solo guarda si nadie más guardó desde la última vez que este aparato miró la nube
+    const guard = cloud.version ? { 'currentDocument.updateTime': cloud.version } : { 'currentDocument.exists': 'false' };
+    const r = await fetch(cloudUrl(cloud.code, guard), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body, keepalive });
+    if (!r.ok) {
+      const txt = await r.text().catch(() => '');
+      if (/FAILED_PRECONDITION|ALREADY_EXISTS|NOT_FOUND/.test(txt)) {
+        setTimeout(() => cloudSync(), 0); // otro aparato guardó: revisar y preguntar
+        return false;
+      }
+      throw new Error('La nube respondió ' + r.status);
+    }
+    const j = await r.json().catch(() => ({}));
+    if (j.updateTime) cloud.version = j.updateTime;
     cloud.lastUp = now;
     cloud.error = '';
     return true;
@@ -1536,23 +1567,63 @@ async function cloudUpload({ keepalive = false } = {}) {
     if (sheetKind === 'backup') buildSheet();
   }
 }
-// Al abrir: activa la nube (código nuevo) o revisa si otro celular dejó una partida más nueva
-async function cloudStart() {
-  if (!cloudOn()) return;
-  if (!cloud.code) {
-    setCloudCode(newCloudCode());
-    if (await cloudUpload()) setTimeout(() => say(`☁️ ¡Tu partida ya se guarda en la nube! Tu código es ${cloud.code} (lo ves en 💾)`, 6000), 2500);
-    return;
-  }
+// Pregunta si cargar la partida de la nube. Si dice que no, se queda con la de este aparato
+// y esa pasa a ser la de la nube.
+async function offerRemote(remote, intro) {
+  cloud.paused = true;
+  let loaded = false;
+  try {
+    loaded = await importCode(remote.save, { cloudCode: cloud.code, intro });
+  } catch (e) { /* copia dañada en la nube: nos quedamos con la de aquí */ }
+  if (loaded) return true; // se recarga la app
+  cloud.version = remote.version;
+  cloud.paused = false;
+  cloudUpload();
+  return false;
+}
+// Revisa si otro aparato guardó en la nube (al volver a la app, o si la nube rechazó un guardado)
+async function cloudSync() {
+  if (!cloudOn() || !cloud.code || cloud.paused || cloud.checking) return;
+  cloud.checking = true;
   try {
     const remote = await cloudGet(cloud.code);
-    if (remote && remote.save && remote.updatedAt > localSavedAt + 60 * 1000) {
-      const when = new Date(remote.updatedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      await importCode(remote.save, { cloudCode: cloud.code, intro: `☁️ En la nube hay una partida más reciente (${when}), seguramente de otro celular. ` });
+    if (!remote) { cloud.version = null; cloudUpload(); return; } // la borraron: se vuelve a crear
+    if (remote.version === cloud.version) return; // nada nuevo
+    if (!remote.save || remote.updatedAt <= Math.max(cloud.lastUp, localSavedAt)) {
+      cloud.version = remote.version; // la de la nube es más vieja que la de aquí: se actualiza
+      cloudUpload();
       return;
     }
-  } catch (e) { /* sin conexión: seguimos con la de este celular */ }
-  cloudUpload();
+    await offerRemote(remote, `☁️ Jugaste en otro aparato (${fmtWhen(remote.updatedAt)}). `);
+  } catch (e) { /* sin conexión: se revisa la próxima vez */ }
+  finally { cloud.checking = false; }
+}
+// Crea el código de jugador cuando ya nació el primer dino
+async function cloudCreate() {
+  if (!cloudOn() || cloud.code || !hasHatched() || cloud.busy) return;
+  setCloudCode(newCloudCode());
+  cloud.version = null;
+  if (await cloudUpload()) setTimeout(() => say(`☁️ ¡Tu partida ya se guarda en la nube! Tu código es ${cloud.code} (lo ves en 💾)`, 6000), 2500);
+}
+// Al abrir: activa la nube o revisa si otro aparato dejó una partida más nueva
+async function cloudStart() {
+  if (!cloudOn()) return;
+  if (!cloud.code) return cloudCreate();
+  cloud.checking = true;
+  try {
+    const remote = await cloudGet(cloud.code);
+    if (!remote) { cloud.version = null; }
+    else if (remote.save && remote.updatedAt > localSavedAt + 60 * 1000) {
+      cloud.checking = false;
+      await offerRemote(remote, `☁️ En la nube hay una partida más reciente (${fmtWhen(remote.updatedAt)}), seguramente de otro aparato. `);
+      return;
+    } else cloud.version = remote.version;
+  } catch (e) { cloud.checking = false; return; } // sin conexión: se intenta al volver
+  cloud.checking = false;
+  // Recién cargada desde la nube: es la misma partida, no hace falta volver a subirla
+  let fresh = false;
+  try { fresh = sessionStorage.getItem('dinopet-de-la-nube') === '1'; sessionStorage.removeItem('dinopet-de-la-nube'); } catch (e) { /* nada */ }
+  if (!fresh || !cloud.version) cloudUpload();
 }
 async function cloudRestore(text) {
   const code = normCode(text);
@@ -1637,6 +1708,7 @@ function buildCloudSection() {
   const ago = cloud.lastUp ? new Date(cloud.lastUp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   addText('sheet-note', cloud.error ? '⚠️ ' + cloud.error
     : ago ? `Se guarda sola en la nube. Última vez: ${ago}.` : 'Se guarda sola en la nube cada 2 minutos y al cerrar.');
+  if (!cloud.code) addText('sheet-note', '🥚 Tu código de jugador aparece cuando nazca tu primer dino. Si ya tienes un código, úsalo abajo para recuperar tu partida.');
   if (cloud.code) {
     const box = document.createElement('div');
     box.className = 'cloud-code';
@@ -2196,7 +2268,12 @@ render();
 save();
 setInterval(loop, 500);
 setInterval(save, 5000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); cloudUpload({ keepalive: true }); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { save(); cloudUpload({ keepalive: true }); }
+  else cloudSync(); // al volver: ¿jugaste en otro aparato mientras tanto?
+});
+window.addEventListener('focus', () => cloudSync());
+setInterval(() => { if (!cloud.code) cloudCreate(); }, 5000); // activa la nube cuando nace el primer dino
 setInterval(() => { if (!document.hidden) cloudUpload(); }, CONFIG.CLOUD_EVERY * 1000);
 setTimeout(cloudStart, 1500);
 // Pide al celular que no borre la partida para liberar espacio
