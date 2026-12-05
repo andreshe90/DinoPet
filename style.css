@@ -820,7 +820,7 @@ button { font-family: inherit; cursor: pointer; color: var(--ink); }
 
 /* Diálogo del juego (reemplaza confirm/prompt) */
 #ask { z-index: 30; }
-.ask-card p { margin: 0 0 6px; }
+.ask-card p { margin: 0 0 6px; white-space: pre-line; }
 #ask-input {
   width: 100%; box-sizing: border-box; margin-top: 8px;
   font-family: var(--font); font-size: 12px;
@@ -1172,3 +1172,219 @@ button { font-family: inherit; cursor: pointer; color: var(--ink); }
       var(--p2) calc(var(--size) * .1) calc(var(--size) * .15)),
     var(--c);
 }
+
+/* ====== 🎄 Calendario de Adviento (V2.1) ====== */
+#btn-advent { position: relative; background: #e24b4b; }
+#btn-advent.has-gift { animation: giftWiggle 1.6s ease-in-out infinite; }
+#btn-advent.has-gift::after {
+  content: attr(data-n);
+  position: absolute; top: -7px; right: -7px;
+  min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 9px; border: 2px solid var(--ink);
+  background: #ffd23f; color: var(--ink);
+  font-size: 10px; line-height: 13px; text-align: center;
+}
+@keyframes giftWiggle {
+  0%, 70%, 100% { transform: rotate(0); }
+  76% { transform: rotate(-14deg); } 84% { transform: rotate(12deg); } 92% { transform: rotate(-6deg); }
+}
+.advent-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px;
+  margin: 6px 0 10px;
+}
+.advent-day {
+  position: relative; aspect-ratio: 1 / 1.08;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 3px solid var(--ink); border-radius: 10px;
+  background: #2f7a4b; color: #fff;
+  box-shadow: 0 3px 0 var(--ink);
+  padding: 2px; font-family: inherit;
+}
+.advent-day:active { transform: translateY(3px); box-shadow: none; }
+.advent-day:nth-child(odd) { background: #b83a3a; }
+.advent-day .ad-n { font-size: 11px; font-weight: bold; }
+.advent-day .ad-ic { font-size: 20px; line-height: 1.1; font-family: system-ui, sans-serif; }
+.advent-day .ad-d { font-size: 8px; opacity: .85; }
+.advent-day.locked { filter: grayscale(.75) brightness(.8); }
+.advent-day.locked .ad-ic { font-size: 14px; }
+.advent-day.ready { animation: giftWiggle 1.8s ease-in-out infinite; }
+.advent-day.ready .ad-ic { filter: drop-shadow(0 0 4px #ffd23f); }
+.advent-day.open { background: #f4ead2 !important; color: var(--ink); }
+.advent-day.big { background: linear-gradient(135deg, #b83a3a, #2f7a4b) !important; }
+.advent-day.big.open { background: #ffe9a8 !important; }
+
+/* ❄️ Nieve */
+.snow { display: none; }
+.advent-snow .snow { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.snow i {
+  position: absolute; top: -10px; width: 5px; height: 5px; border-radius: 50%;
+  background: #fff; opacity: .9; box-shadow: 0 0 3px rgba(255,255,255,.8);
+  animation: snowFall 7s linear infinite;
+}
+.snow i:nth-child(1)  { left: 4%;  animation-delay: 0s;   animation-duration: 6s; }
+.snow i:nth-child(2)  { left: 12%; animation-delay: 2.5s; width: 3px; height: 3px; }
+.snow i:nth-child(3)  { left: 19%; animation-delay: 4.6s; animation-duration: 8s; }
+.snow i:nth-child(4)  { left: 27%; animation-delay: 1.2s; width: 4px; height: 4px; }
+.snow i:nth-child(5)  { left: 34%; animation-delay: 3.4s; animation-duration: 6.5s; }
+.snow i:nth-child(6)  { left: 42%; animation-delay: 5.5s; width: 3px; height: 3px; }
+.snow i:nth-child(7)  { left: 50%; animation-delay: .6s;  animation-duration: 7.5s; }
+.snow i:nth-child(8)  { left: 57%; animation-delay: 2.9s; }
+.snow i:nth-child(9)  { left: 64%; animation-delay: 4.1s; width: 4px; height: 4px; animation-duration: 6s; }
+.snow i:nth-child(10) { left: 71%; animation-delay: 1.8s; width: 3px; height: 3px; }
+.snow i:nth-child(11) { left: 78%; animation-delay: 6s;   animation-duration: 8s; }
+.snow i:nth-child(12) { left: 85%; animation-delay: 3.1s; }
+.snow i:nth-child(13) { left: 91%; animation-delay: .3s;  width: 4px; height: 4px; animation-duration: 6.8s; }
+.snow i:nth-child(14) { left: 97%; animation-delay: 5s;   width: 3px; height: 3px; }
+@keyframes snowFall {
+  0%   { transform: translate(0, 0); }
+  50%  { transform: translate(8px, 115px); }
+  100% { transform: translate(-4px, 240px); opacity: .2; }
+}
+
+/* 💡 Luces de colores colgadas en el cielo */
+.garland { display: none; }
+.advent-lights .garland {
+  display: flex; justify-content: space-around;
+  position: absolute; left: 0; right: 0; top: 0; height: 26px; z-index: 2; pointer-events: none;
+  border-bottom: 2px solid rgba(30, 50, 30, .55);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.garland i {
+  width: 7px; height: 10px; margin-top: 12px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  animation: twinkle 1.3s ease-in-out infinite;
+}
+.garland i:nth-child(2n)   { margin-top: 18px; }
+.garland i:nth-child(4n+1) { background: #ff4d4d; box-shadow: 0 0 7px #ff4d4d; }
+.garland i:nth-child(4n+2) { background: #ffd23f; box-shadow: 0 0 7px #ffd23f; animation-delay: .35s; }
+.garland i:nth-child(4n+3) { background: #5bc0ff; box-shadow: 0 0 7px #5bc0ff; animation-delay: .7s; }
+.garland i:nth-child(4n)   { background: #7dff8a; box-shadow: 0 0 7px #7dff8a; animation-delay: 1s; }
+
+/* 🧣 Bufanda (día 14) y adornos del Navidasaurio */
+.scarf, .xlights, .santahat { display: none; }
+.advent-scarf .pet:not(.stage-egg):not(.mood-dead) .scarf {
+  display: block; position: absolute; z-index: 3;
+  left: 6%; right: 6%; top: 76%; height: 15%;
+  border: 2px solid var(--ink); border-radius: 8px;
+  background: repeating-linear-gradient(90deg, #d93b3b 0 7px, #fff 7px 12px);
+}
+.advent-scarf .pet:not(.stage-egg):not(.mood-dead) .scarf::after {
+  content: ''; position: absolute; right: 10%; top: 80%;
+  width: 16%; height: 150%;
+  border: 2px solid var(--ink); border-radius: 3px 3px 6px 6px;
+  background: repeating-linear-gradient(180deg, #d93b3b 0 6px, #fff 6px 10px);
+}
+
+/* 🦖🎄 Navidasaurio: verde pino, placas de árbol, luces y gorro de Papá Noel */
+.pet.sp-navi { --spike: hsl(140 55% 26%); }
+.sp-navi .shellhat { display: none !important; }
+.sp-navi .spikes { display: flex !important; top: calc(var(--size) * -.2); }
+.sp-navi .spikes i { display: block !important; width: calc(var(--size) * .2); height: calc(var(--size) * .26); }
+.sp-navi .spikes i:nth-child(2), .sp-navi .spikes i:nth-child(4) { height: calc(var(--size) * .3); }
+.sp-navi .spikes i:nth-child(3) { visibility: hidden; }
+.sp-navi.stage-baby .spikes i:first-child, .sp-navi.stage-baby .spikes i:last-child { display: none !important; }
+.sp-navi .xlights { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.sp-navi .xlights b {
+  position: absolute; display: flex; justify-content: space-between; height: 10%;
+  border-top: 2px solid rgba(20, 40, 20, .6); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+.sp-navi .xlights .w1 { left: 24%; right: 24%; top: 66%; }
+.sp-navi .xlights .w2, .sp-navi .xlights .w3 { display: none; }
+.sp-navi .xlights i {
+  width: 15%; aspect-ratio: 1; margin-top: -6%; box-sizing: border-box;
+  border-radius: 50%; border: 1px solid var(--ink);
+  animation: twinkle 1.2s ease-in-out infinite;
+}
+.sp-navi .xlights i:nth-child(5n+1) { background: #ff4d4d; }
+.sp-navi .xlights i:nth-child(5n+2) { background: #ffd23f; margin-top: 2%; animation-delay: .3s; }
+.sp-navi .xlights i:nth-child(5n+3) { background: #5bc0ff; margin-top: 5%; animation-delay: .6s; }
+.sp-navi .xlights i:nth-child(5n+4) { background: #ff6fb5; margin-top: 2%; animation-delay: .9s; }
+.sp-navi .xlights i:nth-child(5n)   { background: #fff; animation-delay: .45s; }
+/* Adulto: luces enredadas por todo el cuerpo */
+.sp-navi.stage-adult .xlights .w1 { left: 10%; right: 10%; top: 63%; transform: rotate(-7deg); }
+.sp-navi.stage-adult .xlights .w2 {
+  display: flex; left: 14%; right: 14%; top: 6%; transform: rotate(9deg);
+  border-top: 0; border-bottom: 2px solid rgba(20, 40, 20, .6); border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.sp-navi.stage-adult .xlights .w2 i { width: 10%; margin-top: 4%; }
+.sp-navi.stage-adult .xlights .w3 { display: flex; left: 4%; right: 4%; top: 86%; transform: rotate(5deg); }
+.sp-navi.stage-adult .xlights .w1 i, .sp-navi.stage-adult .xlights .w3 i { width: 10%; }
+.sp-navi.mood-dead .xlights i { animation: none; opacity: .4; }
+.advent-scarf .sp-navi .xlights .w1 { top: 60%; }
+/* Pinitos en la cola: joven 1, adulto 2 (uno chico y uno grande) */
+.tpine { display: none; }
+.sp-navi.stage-child .tpine.t1, .sp-navi.stage-adult .tpine {
+  display: block; position: absolute; bottom: 78%;
+  width: calc(var(--size) * .17); height: calc(var(--size) * .22);
+  background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.sp-navi .tpine::after {
+  content: ''; position: absolute; inset: 5px 4px 0;
+  background: var(--spike); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.sp-navi.stage-child .tpine.t1 { left: 34%; }
+.sp-navi.stage-adult .tpine.t1 { left: 22%; width: calc(var(--size) * .12); height: calc(var(--size) * .15); }
+.sp-navi.stage-adult .tpine.t2 { left: 50%; width: calc(var(--size) * .17); height: calc(var(--size) * .24); }
+/* Joven y adulto: solo dos pinitos a los lados del gorro, como orejas */
+.sp-navi.stage-child .spikes i:first-child, .sp-navi.stage-child .spikes i:last-child,
+.sp-navi.stage-adult .spikes i:first-child, .sp-navi.stage-adult .spikes i:last-child { display: none !important; }
+.sp-navi.stage-child .spikes i:nth-child(3), .sp-navi.stage-adult .spikes i:nth-child(3) { visibility: visible; width: calc(var(--size) * .34); background: none; }
+.sp-navi.stage-child .spikes i:nth-child(3)::after, .sp-navi.stage-adult .spikes i:nth-child(3)::after { display: none; }
+.sp-navi .santahat {
+  display: block; position: absolute; z-index: 5;
+  left: 50%; top: calc(var(--size) * -.32);
+  width: calc(var(--size) * .42); height: calc(var(--size) * .4);
+  transform: translateX(-46%) rotate(12deg);
+}
+.sp-navi .santahat::before {
+  content: ''; position: absolute; left: 6%; right: 6%; top: 0; bottom: 20%;
+  background: var(--ink);
+  clip-path: polygon(74% 0, 100% 100%, 0 100%);
+}
+.sp-navi .santahat::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 30%;
+  background: #fff; border: 2px solid var(--ink); border-radius: 10px; box-sizing: border-box;
+}
+.sp-navi .santahat i {
+  position: absolute; left: 13%; right: 13%; top: 6%; bottom: 24%;
+  background: #d62f2f;
+  clip-path: polygon(70% 0, 100% 100%, 0 100%);
+}
+.sp-navi .santahat i.pom {
+  left: auto; right: 2%; top: -8%; bottom: auto;
+  width: calc(var(--size) * .12); height: calc(var(--size) * .12);
+  background: #fff; border: 2px solid var(--ink); border-radius: 50%; box-sizing: border-box;
+  clip-path: none;
+}
+.sp-navi.stage-baby .santahat { top: calc(var(--size) * -.26); }
+/* ❄️ Copos de nieve (si abriste los 20 días) */
+.pet.pat-snow .body,
+.pet.pat-snow .tail {
+  background:
+    radial-gradient(circle at 20% 22%, #fff 0 4%, transparent 5%),
+    radial-gradient(circle at 78% 16%, #fff 0 3%, transparent 4%),
+    radial-gradient(circle at 86% 48%, #fff 0 4%, transparent 5%),
+    radial-gradient(circle at 12% 58%, #fff 0 3%, transparent 4%),
+    radial-gradient(circle at 50% 8%,  #fff 0 3%, transparent 4%),
+    radial-gradient(circle at 32% 86%, #fff 0 4%, transparent 5%),
+    radial-gradient(circle at 68% 88%, #fff 0 3%, transparent 4%),
+    var(--c);
+}
+
+/* ====== 🎒 Mochila (V2.1) ====== */
+#btn-inv { position: relative; background: #c9a36b; }
+#btn-inv.has-items::after, #btn-advent.has-gift::after {
+  content: attr(data-n);
+  position: absolute; top: -7px; right: -7px;
+  min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 9px; border: 2px solid var(--ink);
+  background: #ffd23f; color: var(--ink);
+  font-size: 10px; line-height: 13px; text-align: center;
+}
+#btn-inv.has-items::after { background: #fff; }
+.inv-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 10px; }
+.inv-slot {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border: 3px dashed rgba(0,0,0,.25); border-radius: 10px;
+  font-size: 22px; font-family: system-ui, sans-serif;
+}
+.inv-slot.full { border: 3px solid var(--ink); background: #fff8e6; box-shadow: 0 2px 0 var(--ink); }

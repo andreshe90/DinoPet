@@ -1,6 +1,6 @@
 // DinoPet: permite instalar el juego como app y abrirlo sin internet.
 // Siempre intenta traer la versión más nueva; si no hay internet, usa la guardada.
-const CACHE = 'dinopet-v2.0.1';
+const CACHE = 'dinopet-v2.1';
 const FILES = ['./', 'index.html', 'game.js', 'style.css', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

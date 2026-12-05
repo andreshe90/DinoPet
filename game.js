@@ -14,6 +14,15 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 const CONFIG = {
+  VERSION: '2.1',                // versión del juego (se ve en 💾)
+  BACKUPS_KEY: 'dinopet-copias',   // copias automáticas en este celular
+  BACKUPS_MAX: 3,                  // guarda las de los últimos 3 días
+  // 🎄 Calendario de Adviento: día 1 = 6/12/2026 … día 20 = 25/12/2026
+  INV_MAX: 10,                     // 🎒 la mochila guarda hasta 10 objetos
+  ADVENT_FIRST: [2026, 11, 6],     // año, mes (0 = enero, 11 = diciembre), día
+  ADVENT_CLOSE: [2027, 0, 1],      // hasta cuándo se pueden abrir los días que faltan
+  ADVENT_DECOR_END: [2026, 11, 27],// nieve, luces y bufanda duran hasta el 26 inclusive
+  NAVI_SPIRIT: 0.8,                // con Navidasaurio, los demás pierden felicidad 20% más lento
   GAME_KEY: 'dinopet-game-v2',     // tu partida: todos los dinos, monedas y nido
   OLD_SAVE_KEY: 'pixipet-save-v1', // partida de antes (un solo dino); se deja como respaldo
   START_COINS: 15,
@@ -258,6 +267,10 @@ const SPECIES = {
   spino:   { icon: '🐊', label: 'Espinosaurio',  tier: 6, strong: ['energy', 'happiness', 'health'], weak: ['hunger', 'diet'],
              energyDecay: 0.7, happyDecay: 0.7, ...HEALTH_STRONG, hungerDecay: 1.5, plantMult: 0.3,
              lockText: 'Meta 2: ten 2 adultos con el juego principal completo y un Estegosaurio vivo en tu equipo' },
+  // 🎄 Único: solo nace del Calendario de Adviento (no se compra, no se cría, no se vende)
+  navi:    { icon: '🎄', label: 'Navidasaurio',  tier: 7, special: true, strong: ['happiness', 'health'], weak: ['energy'],
+             happyDecay: 0.7, ...HEALTH_STRONG, energyDecay: 1.3,
+             lockText: 'Solo nace del Calendario de Adviento 🎄' },
 };
 const BAR_NAME = { hunger: '🍖 Hambre', energy: '⚡ Energía', happiness: '💖 Felicidad', health: '➕ Salud', diet: '🌿 Las plantas casi no lo llenan' };
 function speciesTrait(sp) {
@@ -272,6 +285,7 @@ const COLORS = {
 };
 const PATTERNS = {
   solid:     { label: 'liso',    icon: '' },
+  snow:      { label: 'copos de nieve', icon: '❄️' },
   dalmatian: { label: 'dálmata', icon: '🐾' },
   tiger:     { label: 'tigre',   icon: '🐯' },
 };
@@ -549,6 +563,8 @@ function mods() {
     for (const k of ['hungerDecay', 'energyDecay', 'happyDecay', 'sickLoss']) m[k] *= 1 - b;
     m.regen *= 1 + b;
   }
+  // 🎄 Espíritu navideño: con un Navidasaurio en el equipo, los demás pierden felicidad más lento
+  if (state.species !== 'navi' && game.dinos.some((d) => d.species === 'navi' && !d.dead && d.setupDone)) m.happyDecay *= CONFIG.NAVI_SPIRIT;
   // Umbral para enfermarse: el de la especie, y el temperamento lo puede mejorar
   m.sickThreshold = (sp && sp.sickThreshold) || CONFIG.SICK_THRESHOLD;
   if (t && t.sickThreshold) m.sickThreshold = Math.min(m.sickThreshold, t.sickThreshold);
@@ -935,6 +951,7 @@ function colorText(d) {
   const p = d.paint;
   if (p.pattern === 'dalmatian') return `${hueName(p.h)} con manchas ${hueName(p.h2)} (dálmata 🐾)`;
   if (p.pattern === 'tiger') return `${hueName(p.h)} con rayas ${hueName(p.h2)} (tigre 🐯)`;
+  if (p.pattern === 'snow') return `verde pino con copos de nieve ❄️`;
   return hueName(p.h);
 }
 // Color de la cría: 50% mezcla lisa, 25% dálmata y 25% tigre
@@ -1195,7 +1212,7 @@ function finishAway(completed) {
 let sheetKind = null;
 
 // Menús que se pueden abrir aunque el dino que miras esté dormido, fuera o sea huevo
-const FREE_SHEETS = ['nest', 'market', 'backup'];
+const FREE_SHEETS = ['nest', 'market', 'backup', 'advent', 'inv'];
 function openSheet(kind) {
   sheetKind = kind;
   buildSheet();
@@ -1392,6 +1409,7 @@ function buildSheet() {
     addText('section-title', '🥚 Comprar huevos');
     addText('sheet-note', 'El huevo va al nido 🪺. Eliges la especie; el color y el sexo son sorpresa.');
     for (const [key, sp] of Object.entries(SPECIES)) {
+      if (sp.special) continue;
       const price = CONFIG.EGG_PRICE[sp.tier];
       const locked = !isSpeciesUnlocked(key);
       addRow({
@@ -1405,6 +1423,10 @@ function buildSheet() {
     }
   } else if (sheetKind === 'backup') {
     buildBackupSheet();
+  } else if (sheetKind === 'advent') {
+    buildAdventSheet();
+  } else if (sheetKind === 'inv') {
+    buildInvSheet();
   }
 }
 
@@ -1634,6 +1656,255 @@ async function cloudRestore(text) {
   await importCode(remote.save, { cloudCode: code, intro: `☁️ Partida ${code}. ` });
 }
 
+/* ---------- 🎄 Calendario de Adviento (V2.1) ---------- */
+// kind: regalo que se aplica al abrir · items: objetos que van a la mochila 🎒
+const ADVENT = [
+  { icon: '🪙', name: '10 monedas', kind: 'coins', n: 10 },
+  { icon: '❄️', name: '¡Empieza a nevar!', kind: 'snow', info: 'La selva se llena de nieve hasta el 26.' },
+  { icon: '⭐', name: '+5 estrellas', items: ['stars5'] },
+  { icon: '🍪', name: 'Galletas de jengibre', items: ['cookies'] },
+  { icon: '🪙', name: '15 monedas', kind: 'coins', n: 15 },
+  { icon: '🍪', name: 'Galletas de jengibre', items: ['cookies'] },
+  { icon: '🦆', name: 'RedPato gratis', items: ['redpato'] },
+  { icon: '🪙', name: '20 monedas', kind: 'coins', n: 20 },
+  { icon: '🫔', name: 'Tamal navideño', items: ['tamal'] },
+  { icon: '💡', name: 'Luces de colores', kind: 'lights', info: 'Luces en el cielo de la selva hasta el 26.' },
+  { icon: '⭐', name: '+10 estrellas', items: ['stars10'] },
+  { icon: '☕', name: 'Chocolate caliente', items: ['chocolate'] },
+  { icon: '🪙', name: '25 monedas', kind: 'coins', n: 25 },
+  { icon: '🧣', name: 'Bufanda para tus dinos', kind: 'scarf', info: 'Todos tus dinos la usan hasta el 26.' },
+  { icon: '🛁', name: 'Día de spa', items: ['spa'] },
+  { icon: '🪙', name: '30 monedas', kind: 'coins', n: 30 },
+  { icon: '⭐', name: '+15 estrellas', items: ['stars15'] },
+  { icon: '🫔', name: 'Tamal + 🍪 galletas', items: ['tamal', 'cookies'] },
+  { icon: '🪙', name: '50 monedas de Nochebuena', kind: 'coins', n: 50 },
+  { icon: '🥚', name: 'Huevo del Navidasaurio', kind: 'egg', info: '¡Un dino único! 🦖🎄' },
+];
+const advDate = (a, plusDays = 0) => new Date(a[0], a[1], a[2] + plusDays).getTime();
+const advDayStart = (i) => advDate(CONFIG.ADVENT_FIRST, i); // i = 0..19
+// Para probar: ?adviento=5 hace como si hoy fuera el día 5 (10 de diciembre)
+function advNow() {
+  const n = parseInt(params.get('adviento'), 10);
+  return n >= 1 && n <= 26 ? advDayStart(n - 1) + 12 * HOUR * 1000 : Date.now();
+}
+const advOn = () => advNow() >= advDayStart(0) && advNow() < advDate(CONFIG.ADVENT_CLOSE);
+const advData = () => (game.advent && Array.isArray(game.advent.opened) ? game.advent : (game.advent = { opened: [] }));
+const advOpened = (i) => advData().opened.includes(i);
+const advReady = (i) => advOn() && advNow() >= advDayStart(i) && !advOpened(i);
+const advCount = () => ADVENT.filter((_, i) => advReady(i)).length;
+const advFmt = (i) => new Date(advDayStart(i)).getDate() + ' dic';
+const careable = (d) => d && !d.dead && d.setupDone && d.stage !== 'egg' && !!d.species && !d.away;
+
+function openAdventDay(i) {
+  const g = ADVENT[i];
+  if (!advReady(i)) return;
+  if (g.items && invCount() + g.items.length > CONFIG.INV_MAX)
+    return say(`🎒 Tu mochila está llena (${CONFIG.INV_MAX} objetos). Usa algo y vuelve a abrir este regalo: no se pierde.`, 5000);
+  advData().opened.push(i);
+  let msg = `🎁 Día ${i + 1}: `;
+  if (g.items) {
+    for (const k of g.items) game.inv[k] = (game.inv[k] || 0) + 1;
+    fx('🎒');
+    msg += `${g.icon} ${g.name} → guardado en tu mochila 🎒`;
+  }
+  switch (g.kind) {
+    case 'coins': game.coins += g.n; fx('🪙'); msg += `¡${g.n} monedas! 🪙`; break;
+    case 'snow': fx('❄️'); msg += '¡Empezó a nevar en la selva! ❄️'; break;
+    case 'lights': fx('💡'); msg += '¡Luces de colores en la selva! 💡✨'; break;
+    case 'scarf': fx('🧣'); msg += '¡Tus dinos estrenan bufanda! 🧣'; break;
+    case 'egg': {
+      const all = ADVENT.every((_, k) => k === i || advOpened(k));
+      game.nest.push({
+        species: 'navi', color: 'green', gender: pick(Object.keys(GENDERS)), finder: 'Navidad', foundAt: Date.now(), gift: true,
+        paint: { h: 140, sat: 55, sh: 0, pattern: all ? 'snow' : 'solid' },
+      });
+      fx('🥚');
+      msg += '¡El huevo del Navidasaurio! 🥚🎄 Está en el nido 🪺' + (all ? ' Abriste los 20 días: nacerá con copos de nieve ❄️' : '');
+      break;
+    }
+  }
+  say(msg, 5000);
+  refreshAdvent();
+}
+
+/* ---------- 🎒 Mochila (V2.1): los regalos se guardan y se usan cuando quieras ---------- */
+// dino: se usa en el dino que estás mirando (nacido y en casa)
+const ITEMS = {
+  cookies:   { icon: '🍪', name: 'Galletas de jengibre', info: '💖 Felicidad +40 · 🍖 Hambre +10', dino: true },
+  chocolate: { icon: '☕', name: 'Chocolate caliente', info: '⚡ Energía +40 · 💖 Felicidad +25', dino: true },
+  redpato:   { icon: '🦆', name: 'RedPato gratis', info: '⚡ Energía al 100% sin gastar estrellas', dino: true },
+  tamal:     { icon: '🫔', name: 'Tamal navideño', info: '⏩ Crece 5% más rápido (no cuenta para el límite diario)', dino: true },
+  stars5:    { icon: '⭐', name: '5 estrellas', info: 'Para el dino que estás mirando', dino: true, stars: 5 },
+  stars10:   { icon: '⭐', name: '10 estrellas', info: 'Para el dino que estás mirando', dino: true, stars: 10 },
+  stars15:   { icon: '⭐', name: '15 estrellas', info: 'Para el dino que estás mirando', dino: true, stars: 15 },
+  spa:       { icon: '🛁', name: 'Día de spa', info: 'Todas las barras de todos tus dinos al 100%' },
+};
+const invData = () => (game.inv && typeof game.inv === 'object' ? game.inv : (game.inv = {}));
+const invCount = () => Object.values(invData()).reduce((a, n) => a + (n | 0), 0);
+function itemProblem(k) {
+  const it = ITEMS[k];
+  if (it.dino && !careable(state)) return 'Mira a un dino que ya nació y esté en casa';
+  if (k === 'spa' && !game.dinos.some(careable)) return 'Necesitas un dino nacido y en casa';
+  if (k === 'redpato' && state.energy >= 100 && !state.asleep) return '¡Ya tiene la energía a tope!';
+  return '';
+}
+function useItem(k) {
+  const it = ITEMS[k], s = state;
+  if (!invData()[k] || itemProblem(k)) return;
+  if (--game.inv[k] <= 0) delete game.inv[k];
+  let msg = '';
+  if (it.stars) { fx('⭐'); msg = `¡${s.name} ganó ${it.stars} estrellas! ⭐` + gainPoints(it.stars); }
+  else if (k === 'cookies') { applyStats({ hunger: 10, happiness: 40 }); fx('🍪'); animate('anim-eat', 700); msg = `${s.name} comió galletas de jengibre 🍪💖`; }
+  else if (k === 'chocolate') { applyStats({ energy: 40, happiness: 25 }); fx('☕'); animate('anim-eat', 700); msg = `${s.name} tomó chocolate caliente ☕ ¡Qué calientito!`; }
+  else if (k === 'redpato') { s.energy = 100; s.asleep = false; fx('🦆'); setTimeout(() => fx('⚡'), 300); msg = `¡Cuac-cuac! 🦆⚡ ${s.name} tiene la energía al 100%`; }
+  else if (k === 'tamal') {
+    applyStats({ hunger: 20, happiness: 5 });
+    if (growing()) { s.growth += 0.05 * CONFIG.ADULT_AT; fx('⏩'); checkGrowth(); msg = `${s.name} comió un tamal navideño 🫔 y creció más rápido ⏩`; }
+    else { fx('🫔'); msg = `${s.name} comió un tamal navideño 🫔 ¡Qué rico!`; }
+  } else if (k === 'spa') {
+    for (const d of game.dinos.filter(careable)) { d.hunger = d.energy = d.happiness = d.health = 100; d.sick = false; }
+    fx('🛁'); msg = '¡Día de spa! 🛁 Todos tus dinos tienen sus barras al 100%';
+  }
+  say(msg, 4000);
+  refreshInv();
+}
+function buildInvSheet() {
+  els.sheetTitle.textContent = 'Mochila 🎒';
+  const n = invCount();
+  addText('sheet-note', `Aquí se guardan tus regalos hasta que los uses. Caben ${CONFIG.INV_MAX} objetos (tienes ${n}).`);
+  const slots = document.createElement('div');
+  slots.className = 'inv-slots';
+  const flat = Object.keys(ITEMS).flatMap((k) => Array(invData()[k] | 0).fill(ITEMS[k].icon));
+  for (let i = 0; i < CONFIG.INV_MAX; i++) {
+    const sl = document.createElement('span');
+    sl.className = 'inv-slot' + (flat[i] ? ' full' : '');
+    sl.textContent = flat[i] || '';
+    slots.appendChild(sl);
+  }
+  els.sheetList.appendChild(slots);
+  if (!n) addText('sheet-note', 'Tu mochila está vacía. Los regalos del Calendario de Adviento 🎁 llegan aquí.');
+  for (const [k, it] of Object.entries(ITEMS)) {
+    const c = invData()[k] | 0;
+    if (!c) continue;
+    const why = itemProblem(k);
+    addRow({
+      icon: it.icon, name: `${it.name}${c > 1 ? ' ×' + c : ''}`, info: it.info, right: 'Usar',
+      disabled: !!why, reason: why,
+      onClick: () => { useItem(k); buildSheet(); render(); save(); },
+    });
+  }
+}
+const invBtn = document.getElementById('btn-inv');
+function refreshInv() {
+  const n = invCount();
+  invBtn.dataset.n = n || '';
+  invBtn.classList.toggle('has-items', n > 0);
+}
+invBtn.addEventListener('click', () => openSheet('inv'));
+
+function buildAdventSheet() {
+  els.sheetTitle.textContent = 'Calendario de Adviento 🎄';
+  addText('sheet-note', advOn()
+    ? 'Un regalo cada día del 6 al 25 de diciembre. Cada casilla se abre desde su día. ¿Te olvidaste un día? Lo puedes abrir después, hasta el 31.'
+    : 'El calendario ya cerró. ¡Gracias por jugar en Navidad! 🎄');
+  const grid = document.createElement('div');
+  grid.className = 'advent-grid';
+  ADVENT.forEach((g, i) => {
+    const b = document.createElement('button');
+    const open = advOpened(i), ready = advReady(i);
+    b.className = 'advent-day' + (open ? ' open' : ready ? ' ready' : ' locked') + (i === 19 ? ' big' : '');
+    b.innerHTML = `<span class="ad-n">${i + 1}</span><span class="ad-ic">${open ? g.icon : ready ? '🎁' : '🔒'}</span><span class="ad-d">${advFmt(i)}</span>`;
+    b.addEventListener('click', () => {
+      if (open) return say(`Día ${i + 1}: ${g.icon} ${g.name}` + (g.info ? ' · ' + g.info : '') + ' ✔️', 3500);
+      if (!ready) return say(`🔒 Se abre el ${advFmt(i)}. ¡Paciencia! 🎄`, 3000);
+      openAdventDay(i); buildSheet(); render(); save();
+    });
+    grid.appendChild(b);
+  });
+  els.sheetList.appendChild(grid);
+  const left = advCount();
+  if (left) addText('sheet-note', `🎁 Tienes ${left} regalo(s) para abrir.`);
+}
+
+// Botón 🎁 con el número de regalos por abrir, y adornos en la pantalla
+const adventBtn = document.getElementById('btn-advent');
+function refreshAdvent() {
+  const on = advOn();
+  adventBtn.classList.toggle('hidden', !on);
+  const n = on ? advCount() : 0;
+  adventBtn.dataset.n = n || '';
+  adventBtn.classList.toggle('has-gift', n > 0);
+  const deco = advNow() < advDate(CONFIG.ADVENT_DECOR_END);
+  els.screen.classList.toggle('advent-snow', deco && advOpened(1));
+  els.screen.classList.toggle('advent-lights', deco && advOpened(9));
+  els.screen.classList.toggle('advent-scarf', deco && advOpened(13));
+}
+adventBtn.addEventListener('click', () => openSheet('advent'));
+
+/* ---------- 📰 Novedades y 🕰️ copias automáticas (V2.0.2) ---------- */
+const NEWS = {
+  '2.1': [
+    '🎄 ¡Calendario de Adviento! Toca 🎁 arriba: del 6 al 25 de diciembre hay un regalo cada día. Si te olvidas un día, lo abres después.',
+    '🎒 Mochila nueva (botón 🎒 arriba): los regalos se guardan ahí y los usas cuando quieras. Caben 10 objetos.',
+    '🥚 El regalo del 25 es un huevo único: el Navidasaurio 🦖🎄. Si abres los 20 días, nace con copos de nieve ❄️.',
+    '🕰️ Tu celular guarda una copia de tu partida de los últimos 3 días (en 💾).',
+    '🏷️ La versión del juego se ve al final del menú 💾.',
+  ],
+  '2.0.2': [
+    '📰 Este aviso: cada vez que DinoPet se actualice te contamos qué hay de nuevo.',
+    '🏷️ La versión del juego ahora se ve al final del menú 💾.',
+    '🕰️ Copias automáticas: tu celular guarda tu partida de los últimos 3 días. Si algo sale mal, en 💾 puedes volver a una de ellas.',
+  ],
+  '2.0.1': [
+    '🔒 Puedes jugar en varios aparatos: si jugaste en otro, el juego te pregunta cuál partida usar y nunca pisa la más nueva.',
+    '🥚 Tu código de jugador aparece cuando nace tu primer dino.',
+    '📥 "Cargar partida" ignora el texto extra que se pega por error.',
+  ],
+};
+const VERSION_SEEN_KEY = 'dinopet-version-vista';
+function newsText(v) { return `🦖 ¡DinoPet se actualizó a la V${v}!\n\n` + NEWS[v].map((t) => '• ' + t).join('\n'); }
+function showNews() {
+  let seen = null;
+  try { seen = localStorage.getItem(VERSION_SEEN_KEY); } catch (e) { return; }
+  if (seen === CONFIG.VERSION) return;
+  const mark = () => { try { localStorage.setItem(VERSION_SEEN_KEY, CONFIG.VERSION); } catch (e) { /* nada */ } };
+  if (!seen && !hasHatched()) return mark(); // jugador nuevo: no hay nada que contar
+  // Espera a que no haya otra pregunta en pantalla (por ejemplo, la de la nube)
+  if (!document.getElementById('ask').classList.contains('hidden') || cloud.paused || cloud.checking) return setTimeout(showNews, 1500);
+  mark();
+  ask(newsText(CONFIG.VERSION), { ok: '¡A jugar! 🦕', single: true });
+}
+
+function readBackups() {
+  try { return JSON.parse(localStorage.getItem(CONFIG.BACKUPS_KEY)) || []; } catch (e) { return []; }
+}
+// Una copia por día: la primera vez que se abre el juego cada día (o al cambiar de día con la app abierta)
+function takeDailyBackup() {
+  if (!hasHatched()) return;
+  const list = readBackups();
+  const today = new Date().toDateString();
+  if (list.length && new Date(list[0].at).toDateString() === today) return;
+  list.unshift({ at: Date.now(), game: JSON.parse(JSON.stringify(game)), progress });
+  try { localStorage.setItem(CONFIG.BACKUPS_KEY, JSON.stringify(list.slice(0, CONFIG.BACKUPS_MAX))); }
+  catch (e) { try { localStorage.setItem(CONFIG.BACKUPS_KEY, JSON.stringify(list.slice(0, 1))); } catch (e2) { /* sin espacio */ } }
+}
+function buildLocalBackups() {
+  const list = readBackups();
+  if (!list.length) return;
+  addText('section-title', '🕰️ Copias automáticas');
+  addText('sheet-note', 'Tu celular guarda solo una copia al día de los últimos 3 días. Si algo sale mal, vuelve a una de ellas.');
+  list.forEach((b) => {
+    const alive = (b.game.dinos || []).filter((d) => !d.dead).length;
+    addRow({
+      icon: '🕰️', name: 'Volver a ' + fmtWhen(b.at), info: `${alive} dino(s) · ${b.game.coins} 🪙`, right: '',
+      onClick: async () => {
+        const code = 'DINOPET1:' + bytesToB64(new TextEncoder().encode(JSON.stringify({ v: 1, at: b.at, game: b.game, progress: b.progress })));
+        try { await importCode(code, { intro: '🕰️ Copia automática. ' }); } catch (e) { say('⚠️ ' + e.message, 4000); }
+      },
+    });
+  });
+}
+
 function buildBackupSheet() {
   els.sheetTitle.textContent = 'Guardar y copiar 💾';
   if (cloudOn()) buildCloudSection();
@@ -1680,6 +1951,8 @@ function buildBackupSheet() {
   });
   els.sheetList.appendChild(box);
 
+  buildLocalBackups();
+
   addText('section-title', '📥 Cargar partida');
   addText('sheet-note', 'Pega aquí el mensaje con la copia (puedes pegar el mensaje entero de WhatsApp) y toca Cargar.');
   const input = document.createElement('textarea');
@@ -1701,8 +1974,15 @@ function buildBackupSheet() {
     },
   });
   els.sheetList.appendChild(err);
+  addVersionFooter();
 }
 
+function addVersionFooter() {
+  addRow({
+    icon: '🏷️', name: 'DinoPet V' + CONFIG.VERSION, info: 'Toca para ver las novedades.', right: '',
+    onClick: () => ask(newsText(CONFIG.VERSION), { ok: '¡Genial!', single: true }),
+  });
+}
 function buildCloudSection() {
   addText('section-title', '☁️ Guardado en la nube');
   const ago = cloud.lastUp ? new Date(cloud.lastUp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -1759,6 +2039,7 @@ function sellPrice(d) {
 }
 // ¿Se puede vender? '' si sí, o el motivo
 function sellProblem(d) {
+  if (SPECIES[d.species] && SPECIES[d.species].special) return '🎄 Es único: no se vende';
   if (d.stage !== 'adult' || !d.temper) return 'Solo se venden adultos';
   if (d.away) return 'Está fuera de casa';
   if (d.sick) return 'Está enfermo';
@@ -1994,6 +2275,7 @@ let chosen = { gender: null, species: null, color: null };
 function buildSetupPickers() {
   els.speciesPick.innerHTML = '';
   for (const [key, sp] of Object.entries(SPECIES)) {
+    if (sp.special) continue;
     const b = document.createElement('button');
     b.className = 'species';
     b.dataset.s = key;
@@ -2123,13 +2405,14 @@ els.evolveOk.addEventListener('click', () => {
 });
 
 // Diálogo propio (confirm/prompt no funcionan dentro de una página de Claude)
-function ask(text, { ok = 'Sí', no = 'No', input = null } = {}) {
+function ask(text, { ok = 'Sí', no = 'No', input = null, single = false } = {}) {
   const box = document.getElementById('ask');
   const inp = document.getElementById('ask-input');
   const bOk = document.getElementById('ask-ok');
   const bNo = document.getElementById('ask-no');
   document.getElementById('ask-text').textContent = text;
   bOk.textContent = ok; bNo.textContent = no;
+  bNo.classList.toggle('hidden', single);
   inp.classList.toggle('hidden', input == null);
   if (input != null) inp.value = input;
   box.classList.remove('hidden');
@@ -2276,6 +2559,12 @@ window.addEventListener('focus', () => cloudSync());
 setInterval(() => { if (!cloud.code) cloudCreate(); }, 5000); // activa la nube cuando nace el primer dino
 setInterval(() => { if (!document.hidden) cloudUpload(); }, CONFIG.CLOUD_EVERY * 1000);
 setTimeout(cloudStart, 1500);
+setTimeout(showNews, 3500);
+refreshAdvent();
+refreshInv();
+setInterval(refreshAdvent, 60 * 1000);
+takeDailyBackup();
+setInterval(takeDailyBackup, 30 * 60 * 1000); // por si la app queda abierta de un día para otro
 // Pide al celular que no borre la partida para liberar espacio
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 window.addEventListener('pagehide', save);
