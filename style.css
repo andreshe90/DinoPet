@@ -1388,3 +1388,32 @@ button { font-family: inherit; cursor: pointer; color: var(--ink); }
   font-size: 22px; font-family: system-ui, sans-serif;
 }
 .inv-slot.full { border: 3px solid var(--ink); background: #fff8e6; box-shadow: 0 2px 0 var(--ink); }
+
+/* ====== 🎮 Minijuegos (V2.2) ====== */
+.mini-card { width: min(340px, 100%); max-width: 340px; padding: 14px; }
+.mini-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mini-head h2 { font-size: 11px; margin: 0; text-align: left; }
+.mini-score { margin: 8px 0; font-size: 9px; min-height: 1.8em; }
+.mini-help { margin: 8px 0 0; font-size: 8px; opacity: .8; }
+.mini-area { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mini-result p { white-space: pre-line; }
+
+.memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.memory-card {
+  position: relative; aspect-ratio: 1;
+  border: 3px solid var(--ink); border-radius: 12px;
+  background: var(--stone-dark); box-shadow: 0 3px 0 var(--ink);
+  font-size: 28px; padding: 0;
+  transition: transform .2s, background .2s;
+}
+.memory-card .front { display: none; }
+.memory-card.up { background: #fffaf0; transform: rotateY(180deg) scaleX(-1); }
+.memory-card.up .front { display: inline; }
+.memory-card.up .back { display: none; }
+.memory-card.done { background: #c3cf8f; box-shadow: 0 0 0 3px var(--amber), 0 3px 0 var(--ink); }
+
+canvas.volcano-run {
+  display: block; width: 100%; height: auto; aspect-ratio: 300 / 180;
+  border: 3px solid var(--ink); border-radius: 12px;
+  touch-action: none; cursor: pointer;
+}
