@@ -14,7 +14,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 const CONFIG = {
-  VERSION: '2.1',                // versión del juego (se ve en 💾)
+  VERSION: '2.2',                // versión del juego (se ve en 💾)
   BACKUPS_KEY: 'dinopet-copias',   // copias automáticas en este celular
   BACKUPS_MAX: 3,                  // guarda las de los últimos 3 días
   // 🎄 Calendario de Adviento: día 1 = 6/12/2026 … día 20 = 25/12/2026
@@ -30,6 +30,7 @@ const CONFIG = {
   TAMAL_PER_DAY: 2,                // tamales 🫔 que puede comer cada dino por día
   REDPATO_PRICE: 10,               // RedPato 🦆: cuesta 10 ⭐ y llena la energía al 100%
   REDPATO_PER_DAY: 5,              // máximo 5 RedPatos por dino al día
+  MINI_PRIZES_PER_DAY: 6,          // 🎮 partidas de minijuego con premio por dino al día
 
   // Huevo: eclosiona con X toques o tras X segundos
   HATCH_TAPS: 6,
@@ -382,6 +383,8 @@ function newState() {
     tamalCount: 0,
     redpatoDay: -1,    // día (del reloj del juego) en que tomó RedPatos, y cuántos
     redpatoCount: 0,
+    miniDay: -1,       // día (del reloj del juego) en que jugó minijuegos con premio, y cuántas veces
+    miniCount: 0,
     eggRolls: 0,       // veces que intentó encontrar un huevo después del end game
     eggFound: false,
     alert: null,       // mensaje que pasó mientras mirabas otra pestaña
@@ -394,7 +397,7 @@ function newState() {
 // La partida completa: todos tus dinos, las monedas (compartidas) y el nido de huevos
 function newGame() {
   // time = reloj del juego (segundos); pairs = cuándo crió cada pareja por última vez
-  return { dinos: [newState()], active: 0, coins: CONFIG.START_COINS, nest: [], time: 0, pairs: {}, lastSaved: Date.now() };
+  return { dinos: [newState()], active: 0, coins: CONFIG.START_COINS, nest: [], time: 0, pairs: {}, best: {}, lastSaved: Date.now() };
 }
 
 // Arregla dinos guardados con versiones anteriores
@@ -1311,6 +1314,23 @@ function buildSheet() {
       bar.innerHTML = `<div style="width:${pct}%"></div>`;
       els.sheetList.appendChild(bar);
     }
+    addText('section-title', '🎮 Minijuegos');
+    const prizes = Math.max(0, CONFIG.MINI_PRIZES_PER_DAY - miniToday(s));
+    addText('sheet-note', prizes
+      ? `Juegas tú con el dedo. Premios hoy: quedan ${prizes} de ${CONFIG.MINI_PRIZES_PER_DAY} partidas.`
+      : 'Hoy ya ganó todos los premios: puedes seguir jugando por diversión 💖');
+    for (const [id, mg] of Object.entries(MINIGAMES)) {
+      const reason = miniProblem(mg);
+      const rec = id === 'volcano' ? bests().volcano : bests()['memory' + (s.stage === 'baby' ? 4 : 6)];
+      addRow({
+        icon: mg.icon, name: mg.name,
+        info: (mg.style === 'active' ? '💪 ' : '😌 ') + mg.info + '  ' + fmtEffects({ energy: mg.energy, hunger: mg.hunger }) +
+          `  hasta 🪙+${mg.coins} ⭐+${mg.pts}` + (rec ? `  🏅 ${rec}${id === 'volcano' ? '' : ' jugadas'}` : ''),
+        right: 'Jugar',
+        disabled: !!reason, reason,
+        onClick: () => { closeSheet(); startMinigame(id); },
+      });
+    }
     for (const stage of STAGES) {
       const list = ACTIVITIES.filter((a) => a.from === stage &&
         !(a.until && rank(a.until) < rank(s.stage)))
@@ -1841,8 +1861,319 @@ function refreshAdvent() {
 }
 adventBtn.addEventListener('click', () => openSheet('advent'));
 
+/* ---------- 🎮 Minijuegos (V2.2) ----------
+   Se juegan con el dedo. Cuestan un poco de energía y hambre al empezar
+   y dan felicidad siempre; monedas 🪙 y estrellas ⭐ según lo bien que te vaya,
+   hasta CONFIG.MINI_PRIZES_PER_DAY partidas con premio por dino al día. */
+const MINIGAMES = {
+  memory:  { icon: '🦴', name: 'Memoria fósil', style: 'calm',
+             info: 'Voltea las piedras y encuentra las parejas de fósiles.',
+             energy: -4, hunger: -2, happiness: 14, coins: 8, pts: 4 },
+  volcano: { icon: '🌋', name: 'Salto del volcán', style: 'active',
+             info: 'Toca la pantalla para saltar rocas y lava. ¡Llega lo más lejos que puedas!',
+             energy: -8, hunger: -4, happiness: 16, coins: 10, pts: 5 },
+};
+const MEMORY_FOSSILS = ['🦴', '🥚', '🐾', '🦷', '🐚', '🪨', '🌿', '☄️', '🍖', '🌋'];
+const VOLCANO_GOAL = 300; // con esta distancia el premio es completo
+
+const bests = () => (game.best && typeof game.best === 'object' ? game.best : (game.best = {}));
+const miniToday = (s) => (s.miniDay === Math.floor(game.time / DAY) ? s.miniCount : 0);
+
+// ¿Puede jugar ahora? '' si sí, o el motivo
+function miniProblem(mg) {
+  const s = state;
+  if (s.asleep) return 'Está durmiendo';
+  if (s.sick) return 'Está enfermo';
+  const need = requirementsFor(mg);
+  if (need.energy && s.energy < need.energy) return `Necesita ⚡${need.energy}`;
+  if (need.hunger && s.hunger < need.hunger) return `Necesita 🍖${need.hunger}`;
+  return '';
+}
+
+const mini = { id: null, dino: null, timers: [], raf: 0, running: false, cleanup: null };
+const miniEls = {
+  box: $('#mini'), title: $('#mini-title'), score: $('#mini-score'), close: $('#mini-close'),
+  area: $('#mini-area'), help: $('#mini-help'),
+};
+
+function miniLater(fn, ms) { mini.timers.push(setTimeout(fn, ms)); }
+function miniStop() {
+  mini.running = false;
+  cancelAnimationFrame(mini.raf);
+  mini.timers.forEach(clearTimeout);
+  mini.timers = [];
+  if (mini.cleanup) { mini.cleanup(); mini.cleanup = null; }
+}
+
+function startMinigame(id) {
+  const mg = MINIGAMES[id];
+  if (!mg) return;
+  if (!canInteract()) return say('Ahora no puedo jugar 😕');
+  const why = miniProblem(mg);
+  if (why) { animate('anim-no', 600); return say(why === 'Está durmiendo' ? 'Shh… está durmiendo 🤫' : `No puedo jugar ahora: ${why.toLowerCase()} 😕`); }
+  applyStats({ energy: mg.energy, hunger: mg.hunger });
+  render();
+  save();
+  mini.id = id;
+  mini.dino = state;
+  miniEls.title.textContent = `${mg.icon} ${mg.name}`;
+  miniEls.box.classList.remove('hidden');
+  (id === 'memory' ? memoryStart : volcanoStart)();
+}
+
+function closeMinigame() {
+  miniStop();
+  miniEls.box.classList.add('hidden');
+  miniEls.area.innerHTML = '';
+  mini.id = null;
+  mini.dino = null;
+}
+
+// perf: de 0 a 1 (qué tan bien le fue). record: texto del récord o ''
+function finishMinigame(perf, summary, record) {
+  const mg = MINIGAMES[mini.id];
+  const id = mini.id;
+  miniStop();
+  if (!mg || state !== mini.dino || state.dead) return closeMinigame();
+  const s = state;
+  perf = Math.max(0, Math.min(1, perf));
+  applyStats({ happiness: Math.round(mg.happiness * (0.4 + 0.6 * perf)) });
+  let prize = '';
+  if (miniToday(s) < CONFIG.MINI_PRIZES_PER_DAY) {
+    const today = Math.floor(game.time / DAY);
+    s.miniCount = miniToday(s) + 1;
+    s.miniDay = today;
+    const coins = Math.round(mg.coins * perf);
+    const pts = Math.max(1, Math.round(mg.pts * perf));
+    game.coins += coins;
+    if (growing()) s.care[mg.style] += pts;
+    prize = `${coins ? `+${coins} 🪙  ` : ''}⭐+${pts}` + gainPoints(pts);
+    const left = CONFIG.MINI_PRIZES_PER_DAY - s.miniCount;
+    prize += left ? `\nPartidas con premio que quedan hoy: ${left}` : '\nYa ganó todos los premios de hoy. ¡Mañana más!';
+  } else {
+    prize = 'Hoy ya ganó todos los premios: esta fue solo por diversión 💖';
+  }
+  render();
+  save();
+  fx(perf >= 0.7 ? '🏆' : mg.icon);
+
+  miniEls.area.innerHTML = '';
+  const card = document.createElement('div');
+  card.className = 'mini-result';
+  const big = document.createElement('div');
+  big.className = 'ghost';
+  big.textContent = perf >= 0.9 ? '🏆' : perf >= 0.5 ? '🎉' : mg.icon;
+  const text = document.createElement('p');
+  text.textContent = summary + (record ? '\n' + record : '') + '\n\n' + prize;
+  const btns = document.createElement('div');
+  btns.className = 'ask-btns';
+  const again = document.createElement('button');
+  again.className = 'big-btn';
+  again.textContent = 'Otra vez 🔁';
+  const out = document.createElement('button');
+  out.className = 'big-btn ask-no';
+  out.textContent = 'Salir';
+  out.onclick = closeMinigame;
+  again.onclick = () => { closeMinigame(); startMinigame(id); };
+  btns.append(out, again);
+  card.append(big, text, btns);
+  miniEls.area.appendChild(card);
+  miniEls.help.textContent = '';
+}
+
+/* --- 🦴 Memoria fósil --- */
+function memoryStart() {
+  const pairs = state.stage === 'baby' ? 4 : 6;
+  const icons = [...MEMORY_FOSSILS].sort(() => Math.random() - 0.5).slice(0, pairs);
+  const deck = [...icons, ...icons].sort(() => Math.random() - 0.5);
+  const m = { pairs, found: 0, moves: 0, open: [], lock: false };
+  const grid = document.createElement('div');
+  grid.className = 'memory-grid';
+  const show = () => { miniEls.score.textContent = `Parejas ${m.found}/${pairs} · Jugadas ${m.moves}`; };
+  deck.forEach((icon) => {
+    const b = document.createElement('button');
+    b.className = 'memory-card';
+    b.dataset.icon = icon;
+    b.setAttribute('aria-label', 'Piedra');
+    b.innerHTML = '<span class="back">🪨</span><span class="front"></span>';
+    b.querySelector('.front').textContent = icon;
+    b.addEventListener('click', () => {
+      if (m.lock || b.classList.contains('up')) return;
+      b.classList.add('up');
+      m.open.push(b);
+      if (m.open.length < 2) return;
+      m.moves++;
+      const [x, y] = m.open;
+      m.open = [];
+      if (x.dataset.icon === y.dataset.icon) {
+        x.classList.add('done'); y.classList.add('done');
+        m.found++;
+        show();
+        if (m.found === pairs) {
+          const misses = m.moves - pairs;
+          const key = 'memory' + pairs;
+          const best = bests()[key];
+          let record = '';
+          if (!best || m.moves < best) { bests()[key] = m.moves; record = best ? `🏅 ¡Nuevo récord! (antes ${best})` : ''; }
+          else record = `Récord: ${best} jugadas`;
+          miniLater(() => finishMinigame(1 - misses / (pairs * 1.5),
+            `¡Encontraste las ${pairs} parejas en ${m.moves} jugadas!`, record), 600);
+        }
+      } else {
+        m.lock = true;
+        show();
+        miniLater(() => { x.classList.remove('up'); y.classList.remove('up'); m.lock = false; }, 750);
+      }
+    });
+    grid.appendChild(b);
+  });
+  miniEls.area.innerHTML = '';
+  miniEls.area.appendChild(grid);
+  miniEls.help.textContent = 'Toca dos piedras. Si esconden el mismo fósil, ¡son pareja!';
+  show();
+}
+
+/* --- 🌋 Salto del volcán --- */
+function volcanoStart() {
+  const W = 300, H = 180, GROUND = 150, DX = 46;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'volcano-run';
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  miniEls.area.innerHTML = '';
+  miniEls.area.appendChild(canvas);
+  miniEls.help.textContent = 'Toca la pantalla (o la barra espaciadora) para saltar.';
+
+  const dino = (SPECIES[state.species] && SPECIES[state.species].icon) || '🦖';
+  const v = { y: 0, vy: 0, dist: 0, speed: 150, next: 1.2, obs: [], sparks: [], started: false, over: false, t: 0 };
+  const GRAV = 1500, JUMP = 560;
+  const best = bests().volcano || 0;
+  const show = () => { miniEls.score.textContent = `Distancia ${Math.floor(v.dist / 10)}` + (best ? ` · Récord ${best}` : ''); };
+
+  const jump = (e) => {
+    if (e) e.preventDefault();
+    if (v.over) return;
+    if (!v.started) { v.started = true; last = performance.now(); }
+    if (v.y === 0) v.vy = JUMP;
+  };
+  canvas.addEventListener('pointerdown', jump);
+  const key = (e) => { if (mini.id === 'volcano' && (e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp')) jump(e); };
+  document.addEventListener('keydown', key);
+  const cleanup = () => document.removeEventListener('keydown', key);
+  mini.cleanup = cleanup;
+
+  function spawn() {
+    const lava = Math.random() < 0.35;
+    v.obs.push(lava ? { kind: 'lava', x: W + 10, w: 34 + Math.random() * 16, h: 8 }
+                    : { kind: 'rock', x: W + 10, w: 22, h: 22, big: Math.random() < 0.3 });
+    // más rápido = un poco más de espacio entre obstáculos
+    v.next = 0.9 + Math.random() * 1.1 + 60 / v.speed;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    // cielo y volcán al fondo
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#f7c46c'); sky.addColorStop(1, '#e6dcc2');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '64px serif';
+    const vx = W - ((v.dist * 0.08) % (W + 120)) + 40;
+    ctx.fillText('🌋', vx, GROUND + 4);
+    // suelo
+    ctx.fillStyle = '#8a5a22'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = '#1f1a10'; ctx.fillRect(0, GROUND, W, 3);
+    // obstáculos
+    for (const o of v.obs) {
+      if (o.kind === 'lava') {
+        ctx.fillStyle = '#ff5a1f'; ctx.fillRect(o.x, GROUND - 2, o.w, o.h);
+        ctx.fillStyle = '#ffb23f'; ctx.fillRect(o.x + 4, GROUND - 2, o.w - 8, 3);
+      } else {
+        ctx.font = (o.big ? 30 : 24) + 'px serif';
+        ctx.fillText('🪨', o.x + o.w / 2, GROUND + 3);
+      }
+    }
+    for (const p of v.sparks) { ctx.fillStyle = `rgba(255,${120 + p.g},30,${p.life})`; ctx.fillRect(p.x, p.y, 3, 3); }
+    // dino (mirando a la derecha)
+    ctx.save();
+    ctx.translate(DX, GROUND - v.y + 2);
+    ctx.scale(-1, 1);
+    ctx.font = '34px serif';
+    ctx.fillText(dino, 0, 0);
+    ctx.restore();
+    if (!v.started) {
+      ctx.fillStyle = 'rgba(31,26,16,.75)';
+      ctx.fillRect(W / 2 - 110, 40, 220, 34);
+      ctx.fillStyle = '#ffb23f';
+      ctx.font = '10px "Press Start 2P", monospace';
+      ctx.fillText('¡Toca para empezar!', W / 2, 62);
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    if (!mini.running) return cleanup();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (v.started && !v.over) {
+      v.t += dt;
+      v.speed = Math.min(360, 150 + v.t * 6);
+      v.dist += v.speed * dt;
+      v.vy -= GRAV * dt;
+      v.y = Math.max(0, v.y + v.vy * dt);
+      if (v.y === 0) v.vy = 0;
+      v.next -= dt;
+      if (v.next <= 0) spawn();
+      for (const o of v.obs) o.x -= v.speed * dt;
+      v.obs = v.obs.filter((o) => o.x + o.w > -10);
+      if (Math.random() < dt * 8) v.sparks.push({ x: W - 60 + Math.random() * 30, y: GROUND - 50, vy: -40 - Math.random() * 40, g: Math.random() * 100, life: 1 });
+      // ¿choca? caja del dino un poco más chica que el dibujo, para ser justos
+      const dl = DX - 13, dr = DX + 13, db = GROUND - v.y;
+      for (const o of v.obs) {
+        const top = o.kind === 'lava' ? GROUND - 1 : GROUND - (o.big ? 24 : 18);
+        const ol = o.x + (o.kind === 'lava' ? 6 : 3), or = o.x + o.w - (o.kind === 'lava' ? 6 : 3);
+        if (dr > ol && dl < or && db > top) { v.over = true; break; }
+      }
+      show();
+      if (v.over) {
+        const score = Math.floor(v.dist / 10);
+        let record = '';
+        if (score > best) { bests().volcano = score; record = best ? `🏅 ¡Nuevo récord! (antes ${best})` : ''; }
+        else record = `Récord: ${best}`;
+        draw();
+        cleanup();
+        miniLater(() => finishMinigame(score / VOLCANO_GOAL,
+          `¡Uy, ${state.name} tropezó! Llegó a ${score} de distancia.`, record), 700);
+        return;
+      }
+    }
+    for (const p of v.sparks) { p.y += p.vy * dt; p.vy += 60 * dt; p.life -= dt * 0.8; }
+    v.sparks = v.sparks.filter((p) => p.life > 0);
+    draw();
+    mini.raf = requestAnimationFrame(frame);
+  }
+  mini.running = true;
+  show();
+  mini.raf = requestAnimationFrame(frame);
+}
+
+// ✕: si cierras a la mitad, la energía ya se gastó y no hay premio
+miniEls.close.addEventListener('click', () => {
+  const finished = !!miniEls.area.querySelector('.mini-result');
+  closeMinigame();
+  if (!finished) say('¡Otra vez será! 🦖');
+});
+
 /* ---------- 📰 Novedades y 🕰️ copias automáticas (V2.0.2) ---------- */
 const NEWS = {
+  '2.2': [
+    '🎮 ¡Minijuegos nuevos en 🦴 Jugar! Aparecen arriba de las actividades.',
+    '🦴 Memoria fósil: voltea las piedras y encuentra las parejas de fósiles. Mientras menos jugadas, más premio.',
+    '🌋 Salto del volcán: toca la pantalla para saltar rocas y lava. ¡Mientras más lejos llegues, más premio!',
+    '🏅 Cada minijuego guarda tu récord. Cada dino puede ganar premios en 6 partidas al día; después se juega por diversión.',
+  ],
   '2.1': [
     '🎄 ¡Calendario de Adviento! Toca 🎁 arriba: del 6 al 25 de diciembre hay un regalo cada día. Si te olvidas un día, lo abres después.',
     '💤 Si te quedas mirando a tu dino mientras duerme, ahora recupera energía 6× más rápido: ¡en 15 minutos está al 100%!',
