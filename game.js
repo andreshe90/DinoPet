@@ -14,7 +14,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 const CONFIG = {
-  VERSION: '2.2',                // versión del juego (se ve en 💾)
+  VERSION: '2.3',                // versión del juego (se ve en 💾)
   BACKUPS_KEY: 'dinopet-copias',   // copias automáticas en este celular
   BACKUPS_MAX: 3,                  // guarda las de los últimos 3 días
   // 🎄 Calendario de Adviento: día 1 = 6/12/2026 … día 20 = 25/12/2026
@@ -23,6 +23,11 @@ const CONFIG = {
   ADVENT_CLOSE: [2027, 0, 1],      // hasta cuándo se pueden abrir los días que faltan
   ADVENT_DECOR_END: [2026, 11, 27],// nieve, luces y bufanda duran hasta el 26 inclusive
   NAVI_SPIRIT: 0.8,                // con Navidasaurio, los demás pierden felicidad 20% más lento
+  // 🎆 Año Nuevo (V2.3): fiesta del 31/12 al 1/1 (hora del celular)
+  NY_START: [2026, 11, 31],
+  NY_MIDNIGHT: [2027, 0, 1],
+  NY_END: [2027, 0, 2],
+  NY_COINS: 27,                    // regalo de Año Nuevo: 27 🪙 por el 2027
   GAME_KEY: 'dinopet-game-v2',     // tu partida: todos los dinos, monedas y nido
   OLD_SAVE_KEY: 'pixipet-save-v1', // partida de antes (un solo dino); se deja como respaldo
   START_COINS: 15,
@@ -397,7 +402,9 @@ function newState() {
 // La partida completa: todos tus dinos, las monedas (compartidas) y el nido de huevos
 function newGame() {
   // time = reloj del juego (segundos); pairs = cuándo crió cada pareja por última vez
-  return { dinos: [newState()], active: 0, coins: CONFIG.START_COINS, nest: [], time: 0, pairs: {}, best: {}, lastSaved: Date.now() };
+  // V2.3: amigo = tu código de amigo y su secreto · friends = tus amigos · stats/logros = logros 🏅 · events = Año Nuevo
+  return { dinos: [newState()], active: 0, coins: CONFIG.START_COINS, nest: [], time: 0, pairs: {}, best: {}, lastSaved: Date.now(),
+    amigo: null, friends: [], giftDay: '', giftCount: 0, stats: {}, logros: {}, events: {} };
 }
 
 // Arregla dinos guardados con versiones anteriores
@@ -996,6 +1003,7 @@ function breedProblem(a, b) {
 function breed(a, b) {
   if (breedProblem(a, b)) return;
   game.pairs[pairKey(a, b)] = game.time;
+  bump('crias');
   for (const d of [a, b]) {
     d.energy = clamp(d.energy + CONFIG.BREED_COST.energy);
     d.happiness = clamp(d.happiness + 10);
@@ -1104,6 +1112,7 @@ function buyFood(f) {
   if (s.hunger >= 95 && !f.growth) { animate('anim-no', 600); return say('¡Ya no puedo más! 🤢'); }
   if (game.coins < f.price) return say('No te alcanzan las monedas 🪙');
   game.coins -= f.price;
+  bump('comidas');
   applyStats(foodFx(f));
   if (f.growth) {
     // Tamal: adelanta su crecimiento (5% del camino a adulto ≈ 8 h)
@@ -1132,6 +1141,7 @@ function useMed(m) {
   if (Math.random() < m.cure) {
     s.sick = false;
     s.sickGrace = CONFIG.SICK_GRACE;
+    bump('curas');
     say('¡Me siento mejor! 💪 (no olvides darme de comer)', 3000);
   } else {
     animate('anim-no', 600);
@@ -1170,6 +1180,7 @@ function startActivity(a) {
     fx(a.icon);
     animate('anim-jump', 800);
     if (growing()) s.care[a.style] += a.pts;
+    bump('actividades');
     const unlocked = gainPoints(a.pts);
     return say(pick(['¡Wiii!', '¡Otra vez!', '¡Qué divertido!']) + ` ⭐+${a.pts}` + unlocked, unlocked ? 4000 : 2500);
   }
@@ -1196,6 +1207,7 @@ function finishAway(completed) {
     const coins = outingCoins(a);
     if (coins) game.coins += coins;
     if (growing()) s.care[a.style] += a.pts;
+    bump('actividades');
     msg = (coins ? `¡Volví! Gané ${coins} 🪙` : '¡Volví! Me siento genial 💪') + ` ⭐+${a.pts}`;
     msg += gainPoints(a.pts);
   } else {
@@ -1215,7 +1227,7 @@ function finishAway(completed) {
 let sheetKind = null;
 
 // Menús que se pueden abrir aunque el dino que miras esté dormido, fuera o sea huevo
-const FREE_SHEETS = ['nest', 'market', 'backup', 'advent', 'inv'];
+const FREE_SHEETS = ['nest', 'market', 'backup', 'advent', 'inv', 'logros', 'friends', 'visit'];
 function openSheet(kind) {
   sheetKind = kind;
   buildSheet();
@@ -1447,6 +1459,12 @@ function buildSheet() {
     buildAdventSheet();
   } else if (sheetKind === 'inv') {
     buildInvSheet();
+  } else if (sheetKind === 'logros') {
+    buildLogrosSheet();
+  } else if (sheetKind === 'friends') {
+    buildFriendsSheet();
+  } else if (sheetKind === 'visit') {
+    buildVisitSheet();
   }
 }
 
@@ -1937,6 +1955,7 @@ function finishMinigame(perf, summary, record) {
   if (!mg || state !== mini.dino || state.dead) return closeMinigame();
   const s = state;
   perf = Math.max(0, Math.min(1, perf));
+  bump('minijuegos');
   applyStats({ happiness: Math.round(mg.happiness * (0.4 + 0.6 * perf)) });
   let prize = '';
   if (miniToday(s) < CONFIG.MINI_PRIZES_PER_DAY) {
@@ -2167,7 +2186,608 @@ miniEls.close.addEventListener('click', () => {
 });
 
 /* ---------- 📰 Novedades y 🕰️ copias automáticas (V2.0.2) ---------- */
+/* ---------- 🔢 Contadores para los logros (V2.3) ---------- */
+function bump(k, n = 1) {
+  if (!game.stats || typeof game.stats !== 'object') game.stats = {};
+  game.stats[k] = (game.stats[k] | 0) + n;
+}
+const stat = (k) => (game.stats && game.stats[k]) | 0;
+// Texto que viene de la nube (de otra persona): nunca se mete como HTML
+function esc(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* ---------- 🏅 Logros (V2.3): dan ⭐ al dino que estás mirando ---------- */
+const aliveDinos = () => team().filter((d) => !d.dead && d.setupDone && d.species);
+const reached = (st) => team().some((d) => d.setupDone && d.species && STAGES.indexOf(d.stage) >= STAGES.indexOf(st));
+const LOGROS = [
+  { id: 'nacer',     icon: '🐣', name: '¡Bienvenido a la selva!', info: 'Nace tu primer dino', stars: 3, done: () => team().some((d) => d.setupDone) },
+  { id: 'joven',     icon: '🦖', name: 'Creciendo', info: 'Un dino llega a joven', stars: 3, done: () => reached('child') },
+  { id: 'adulto',    icon: '🦕', name: '¡Ya es grande!', info: 'Un dino llega a adulto', stars: 5, done: () => reached('adult') },
+  { id: 'leyenda',   icon: '🏁', name: 'Leyenda jurásica', info: 'Un dino sobrevive 4 días de adulto', stars: 8, done: () => team().some((d) => d.endGameDone) },
+  { id: 'manada3',   icon: '👨‍👩‍👧', name: 'Pequeña manada', info: 'Ten 3 dinos vivos a la vez', stars: 5, done: () => aliveDinos().length >= 3 },
+  { id: 'manada5',   icon: '🦖', name: 'Gran manada', info: 'Ten 5 dinos vivos a la vez', stars: 8, done: () => aliveDinos().length >= 5 },
+  { id: 'cria',      icon: '💞', name: 'Familia jurásica', info: 'Una pareja tiene su primer huevo', stars: 8, done: () => stat('crias') > 0 || team().some((d) => d.gen > 0) || game.nest.some((e) => e.bred) },
+  { id: 'monedas100', icon: '🪙', name: 'Ahorrador', info: 'Junta 100 monedas', stars: 4, done: () => game.coins >= 100 },
+  { id: 'monedas500', icon: '💰', name: 'Tesoro del volcán', info: 'Junta 500 monedas', stars: 10, done: () => game.coins >= 500 },
+  { id: 'comidas',   icon: '🍖', name: 'Chef jurásico', info: 'Da 50 comidas', stars: 5, goal: 50, stat: 'comidas' },
+  { id: 'activ',     icon: '🎾', name: 'Explorador', info: 'Completa 50 actividades', stars: 5, goal: 50, stat: 'actividades' },
+  { id: 'mini',      icon: '🎮', name: 'Gamer de la selva', info: 'Juega 10 minijuegos', stars: 4, goal: 10, stat: 'minijuegos' },
+  { id: 'curas',     icon: '🌿', name: 'Doctor dino', info: 'Cura a tus dinos 5 veces', stars: 4, goal: 5, stat: 'curas' },
+  { id: 'venta',     icon: '🏪', name: 'Comerciante', info: 'Vende un dino en el mercado', stars: 5, goal: 1, stat: 'ventas' },
+  { id: 'stego',     icon: '🦎', name: 'Meta 1', info: 'Desbloquea el Estegosaurio', stars: 5, done: () => !!progress.unlocked.stego },
+  { id: 'spino',     icon: '🐊', name: 'Meta 2', info: 'Desbloquea el Espinosaurio', stars: 8, done: () => !!progress.unlocked.spino },
+  { id: 'amigo',     icon: '🤝', name: 'Amigos para siempre', info: 'Agrega a un amigo en 👥', stars: 3, done: () => friendList().length > 0 },
+  { id: 'regalo1',   icon: '🎁', name: 'Buen corazón', info: 'Regala monedas a un amigo', stars: 3, goal: 1, stat: 'regalos' },
+  { id: 'regalo10',  icon: '💝', name: 'Súper generoso', info: 'Haz 10 regalos', stars: 8, goal: 10, stat: 'regalos' },
+  { id: 'adviento',  icon: '🎄', name: 'Espíritu navideño', info: 'Abre los 20 días del Calendario de Adviento', stars: 10, done: () => advData().opened.length >= ADVENT.length },
+  { id: 'navi',      icon: '☃️', name: 'Dino de Navidad', info: 'Haz nacer al Navidasaurio', stars: 5, done: () => team().some((d) => d.species === 'navi' && d.setupDone) },
+  { id: 'anonuevo',  icon: '🎆', name: '¡Feliz 2027!', info: 'Abre el regalo de Año Nuevo 🎆', stars: 5, done: () => !!evData().ny2027 },
+];
+const logroData = () => (game.logros && typeof game.logros === 'object' ? game.logros : (game.logros = {}));
+const logroDone = (l) => (l.stat ? stat(l.stat) >= l.goal : l.done());
+// 1 = cumplido (falta recoger las ⭐), 2 = recogido
+const logrosReady = () => LOGROS.filter((l) => logroData()[l.id] === 1).length;
+const logrosCount = () => LOGROS.filter((l) => logroData()[l.id]).length;
+let logrosWarm = false; // el primer repaso (al abrir) no avisa uno por uno
+function checkLogros() {
+  const fresh = [];
+  for (const l of LOGROS) {
+    if (logroData()[l.id]) continue;
+    let ok = false;
+    try { ok = logroDone(l); } catch (e) { ok = false; }
+    if (ok) { logroData()[l.id] = 1; fresh.push(l); }
+  }
+  if (fresh.length && logrosWarm && !silent) announce(`🏅 ¡Logro: ${fresh[0].icon} ${fresh[0].name}! Toca 🏅 arriba para recoger tus ⭐`, '🏅');
+  logrosWarm = true;
+  refreshLogros();
+}
+function claimLogro(l) {
+  if (logroData()[l.id] !== 1) return;
+  if (!careable(state)) return say('Mira a un dino que ya nació y esté en casa para darle las ⭐', 3500);
+  logroData()[l.id] = 2;
+  fx('⭐');
+  say(`🏅 ${l.icon} ${l.name}: ¡${state.name} ganó ${l.stars} ⭐!` + gainPoints(l.stars), 4000);
+  refreshLogros();
+}
+function buildLogrosSheet() {
+  els.sheetTitle.textContent = 'Logros 🏅';
+  const done = logrosCount();
+  addText('sheet-note', `Tienes ${done} de ${LOGROS.length} logros. Al recoger uno, las ⭐ van al dino que estás mirando` +
+    (careable(state) ? ` (${state.name}).` : '.'));
+  for (const l of LOGROS) {
+    const st = logroData()[l.id] || 0;
+    const prog = l.stat && !st ? ` · ${Math.min(stat(l.stat), l.goal)}/${l.goal}` : '';
+    addRow({
+      icon: st ? l.icon : '🔒', name: l.name, info: l.info + prog,
+      right: st === 2 ? '✔️' : `⭐${l.stars}`,
+      disabled: st !== 1,
+      reason: st === 1 ? (careable(state) ? '¡Toca para recoger!' : 'Mira a un dino nacido y en casa') : '',
+      onClick: () => { claimLogro(l); buildSheet(); render(); save(); },
+    });
+  }
+}
+const logrosBtn = document.getElementById('btn-logros');
+function refreshLogros() {
+  const n = logrosReady();
+  logrosBtn.dataset.n = n || '';
+  logrosBtn.classList.toggle('has-gift', n > 0);
+}
+logrosBtn.addEventListener('click', () => openSheet('logros'));
+
+/* ---------- 🎆 Año Nuevo (V2.3) ---------- */
+// Del 31/12/2026 al 1/1/2027 (hora del celular). Para probar: ?anonuevo=1 (fiesta)
+// o ?anonuevo=medianoche (cuenta regresiva de 10 segundos y show de fuegos artificiales).
+const evData = () => (game.events && typeof game.events === 'object' ? game.events : (game.events = {}));
+const nyTest = params.get('anonuevo');
+const nyMidnight = nyTest === 'medianoche' ? Date.now() + 12 * 1000 : advDate(CONFIG.NY_MIDNIGHT);
+function isNewYear() {
+  if (nyTest) return true;
+  const now = Date.now();
+  return now >= advDate(CONFIG.NY_START) && now < advDate(CONFIG.NY_END);
+}
+const nyBtn = document.getElementById('btn-ny');
+const fwBox = document.getElementById('fireworks');
+const FW_COLORS = [0, 35, 55, 120, 190, 280, 320];
+function firework(big = false) {
+  if (document.hidden) return;
+  const fw = document.createElement('div');
+  fw.className = 'fw' + (big ? ' big' : '');
+  fw.style.left = (10 + Math.random() * 80).toFixed(0) + '%';
+  fw.style.top = (8 + Math.random() * 30).toFixed(0) + '%';
+  fw.style.setProperty('--fw-h', pick(FW_COLORS));
+  const n = big ? 16 : 12;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.style.setProperty('--a', (360 / n) * i + 'deg');
+    fw.appendChild(p);
+  }
+  fwBox.appendChild(fw);
+  setTimeout(() => fw.remove(), 1600);
+}
+let nyTimer = null, nyShowUntil = 0, nyCount = -1, nyGreeted = false;
+function nyShow(seconds) {
+  nyShowUntil = Date.now() + seconds * 1000;
+  els.screen.classList.add('ny-show');
+}
+function nyLoop() {
+  nyTimer = null;
+  if (!isNewYear()) return;
+  const showing = Date.now() < nyShowUntil;
+  if (!showing) els.screen.classList.remove('ny-show');
+  firework(showing);
+  if (showing && Math.random() < 0.5) setTimeout(() => firework(true), 150);
+  nyTimer = setTimeout(nyLoop, showing ? 380 + Math.random() * 300 : 7000 + Math.random() * 9000);
+}
+// Cuenta regresiva y show de medianoche (si tienes la app abierta)
+function nyTick() {
+  if (!isNewYear()) return;
+  const left = Math.ceil((nyMidnight - Date.now()) / 1000);
+  if (left <= 10 && left >= 1 && left !== nyCount && !document.hidden) {
+    nyCount = left;
+    say(`🎆 ${left}…`, 1100);
+  } else if (left <= 0 && left > -5 && nyCount !== 0) {
+    nyCount = 0;
+    nyShow(60);
+    if (!nyTimer) nyLoop(); else { clearTimeout(nyTimer); nyLoop(); }
+    fx('🎆');
+    say('🎆 ¡FELIZ 2027! 🎆 ¡Feliz Año Nuevo desde la selva! 🥳', 6000);
+    if (!nyTest) evData().nyMidnight = true;
+  }
+}
+function claimNewYear() {
+  if (!isNewYear() || evData().ny2027) return;
+  if (nyTest) { nyShow(8); if (nyTimer) clearTimeout(nyTimer); nyLoop(); return say('🎆 (Modo prueba: el regalo de verdad se abre el 31 de diciembre)', 4000); }
+  evData().ny2027 = true;
+  game.coins += CONFIG.NY_COINS;
+  fx('🪙');
+  nyShow(8);
+  if (nyTimer) clearTimeout(nyTimer);
+  nyLoop();
+  say(`🎆 ¡Regalo de Año Nuevo! ${CONFIG.NY_COINS} 🪙 para empezar el 2027 con todo 🥳`, 5000);
+  checkLogros();
+  refreshNewYear();
+  render();
+  save();
+}
+function refreshNewYear() {
+  const on = isNewYear();
+  els.screen.classList.toggle('newyear', on);
+  nyBtn.classList.toggle('hidden', !on || !!evData().ny2027);
+  nyBtn.classList.toggle('has-gift', on && !evData().ny2027);
+  nyBtn.dataset.n = on && !evData().ny2027 ? '1' : '';
+  if (on && !nyTimer) nyTimer = setTimeout(nyLoop, 2500);
+  if (!on) { els.screen.classList.remove('ny-show'); fwBox.replaceChildren(); }
+  // Si abres la app el 1 de enero, un show cortito de bienvenida (una vez)
+  if (on && !nyGreeted && !silent && hasHatched()) {
+    nyGreeted = true;
+    const after = Date.now() >= nyMidnight;
+    setTimeout(() => {
+      if (after && !evData().nyHello) { evData().nyHello = true; nyShow(12); say('🎆 ¡Feliz Año Nuevo 2027! 🥳 Toca 🎆 arriba: hay un regalo', 5000); }
+      else if (!after) say('🎉 ¡Hoy es 31! A medianoche hay fuegos artificiales 🎆 Toca 🎆 arriba: hay un regalo', 5000);
+    }, 4500);
+  }
+}
+nyBtn.addEventListener('click', claimNewYear);
+
+/* ---------- 👥 Amigos (V2.3): vitrina de tu manada, visitas y regalos de monedas ----------
+   Tu código de amigo (AMIGO-XXXX-XXXX) es distinto de tu código de jugador (DINO-…).
+   Con él la familia solo puede MIRAR tu manada y DEJARTE monedas en el buzón 📬.
+   La vitrina vive en amigos/<código de amigo> y no tiene ni tu partida ni tu código de jugador.
+   Para cambiarla hay que mostrar la "llave" del dueño: una cadena de sha256 hecha con un secreto
+   que solo está en tu partida (la nube solo ve cada llave cuando ya no sirve). */
+const FRIEND_CHAIN = 500;          // llaves por cadena; al terminarse empieza otra
+const FRIEND_MAX = 20;             // amigos en tu lista
+const FRIEND_EVERY = 10 * 60;      // actualiza tu vitrina cada 10 minutos si algo cambió
+const GIFTS_PER_DAY = 5;           // regalos que puedes hacer por día (y que puedes recibir)
+// Monedas por regalo según cuántos llevas hechos: 1–10 → 5 · 11–39 → 10 · 40–99 → 15 · 100+ → 20
+const giftAmount = (n = stat('regalos') + 1) => (n >= 100 ? 20 : n >= 40 ? 15 : n >= 11 ? 10 : 5);
+const friend = { busy: false, sending: false, mail: [], lastUp: 0, lastSnap: '', error: '', checked: 0 };
+const friendList = () => (Array.isArray(game.friends) ? game.friends : (game.friends = []));
+const localDay = () => new Date().toDateString();
+const utcDay = () => { const d = new Date(); return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`; };
+const giftsToday = () => (game.giftDay === localDay() ? game.giftCount | 0 : 0);
+const myName = () => (game.amigo && game.amigo.name) || (aliveDinos()[0] || team()[0] || {}).name || 'Un amigo';
+
+function newFriendCode() { return newCloudCode().replace('DINO', 'AMIGO'); }
+// Acepta el código escrito como sea: "amigo k7qm 4xpa", "K7QM4XPA"…
+function normFriend(text) {
+  const t = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^AMIGO/, '');
+  return /^[A-Z0-9]{8}$/.test(t) ? `AMIGO-${t.slice(0, 4)}-${t.slice(4)}` : null;
+}
+const fsBase = () => `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(CONFIG.CLOUD.projectId)}/databases/(default)/documents`;
+const fsKey = () => (CONFIG.CLOUD.apiKey ? '?key=' + encodeURIComponent(CONFIG.CLOUD.apiKey) : '');
+const friendDocName = (code) => `projects/${CONFIG.CLOUD.projectId}/databases/(default)/documents/amigos/${code}`;
+async function sha256(bytes) { return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); }
+// Llave k de la cadena e: sha256 aplicado k veces al secreto de esa cadena
+async function chainKey(e, k) {
+  let x = await sha256(new TextEncoder().encode(game.amigo.seed + ':' + e));
+  for (let i = 0; i < k; i++) x = await sha256(x);
+  return x;
+}
+const eqBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+async function friendGet(code) {
+  const r = await fetch(`${fsBase()}/amigos/${encodeURIComponent(code)}${fsKey()}`, { cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('La nube respondió ' + r.status);
+  const j = await r.json();
+  const f = j.fields || {};
+  const int = (x) => Number((x && x.integerValue) || 0);
+  const gifts = ((f.buzon && f.buzon.arrayValue && f.buzon.arrayValue.values) || []).map((v) => {
+    const g = (v.mapValue && v.mapValue.fields) || {};
+    return { raw: v, de: String((g.de && g.de.stringValue) || '?').slice(0, 24), m: int(g.m), a: (g.a && g.a.stringValue) || '' };
+  });
+  let vitrina = null;
+  try { vitrina = JSON.parse((f.vitrina && f.vitrina.stringValue) || 'null'); } catch (e) { vitrina = null; }
+  return { vitrina, gifts, h: f.h ? b64ToBytes(f.h.bytesValue || '') : null, n: int(f.n), e: int(f.e), dia: (f.dia && f.dia.stringValue) || '', rec: int(f.rec) };
+}
+async function friendCommit(write) {
+  const r = await fetch(`${fsBase()}:commit${fsKey()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [write] }) });
+  if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error('La nube respondió ' + r.status); e.status = r.status; e.text = t; throw e; }
+  return r.json().catch(() => ({}));
+}
+// Lo que ven tus amigos: solo cómo se ven tus dinos (nada de tu partida ni de tus códigos)
+function vitrinaData() {
+  const dinos = aliveDinos().slice(0, CONFIG.MAX_DINOS).map((d) => ({
+    n: d.name, sp: d.species, st: d.stage, c: d.color, g: d.gender, t: d.stage === 'adult' ? d.temper : null,
+    pa: d.paint || null, gen: d.gen | 0, age: Math.round(d.age), md: d.asleep ? 'sleep' : d.sick ? 'sick' : 'happy',
+  }));
+  return { v: 1, quien: myName(), dinos, nido: game.nest.length, logros: logrosCount() };
+}
+// Crea o actualiza tu vitrina. claim = recoge los regalos del buzón. Devuelve los regalos recogidos.
+// close = vitrina que se cierra al cambiar de código (queda vacía y con aviso)
+async function vitrinaUpdate({ claim = false, force = false, close = false } = {}) {
+  if (!cloudOn() || !cloud.code || !hasHatched() || friend.busy || !(crypto && crypto.subtle)) return null;
+  if (!game.amigo || !game.amigo.code || !game.amigo.seed) {
+    game.amigo = Object.assign(game.amigo || {}, { code: newFriendCode(), seed: bytesToB64(crypto.getRandomValues(new Uint8Array(32))) });
+    save();
+  }
+  const snap = JSON.stringify(close ? { v: 1, quien: myName(), dinos: [], cerrada: true } : vitrinaData());
+  const due = force || claim || close || (snap !== friend.lastSnap && Date.now() - friend.lastUp > FRIEND_EVERY * 1000);
+  friend.busy = true;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = game.amigo.code;
+      const doc = await friendGet(code);
+      friend.checked = Date.now();
+      if (!doc) {
+        const fields = {
+          vitrina: { stringValue: snap }, h: { bytesValue: bytesToB64(await chainKey(0, FRIEND_CHAIN)) },
+          n: { integerValue: '0' }, e: { integerValue: '0' }, buzon: { arrayValue: {} },
+          dia: { stringValue: '' }, rec: { integerValue: '0' }, updatedAt: { integerValue: String(Date.now()) },
+        };
+        if (close) return [];
+        try {
+          await friendCommit({ update: { name: friendDocName(code), fields }, currentDocument: { exists: false } });
+          friend.mail = []; friend.lastSnap = snap; friend.lastUp = Date.now(); friend.error = '';
+          return [];
+        } catch (e) { if (e.status === 409 || /ALREADY_EXISTS/.test(e.text || '')) continue; throw e; }
+      }
+      // ¿Es de verdad mi vitrina? (otro aparato mío pudo crearla con el mismo secreto)
+      const lock = await chainKey(doc.e, FRIEND_CHAIN - doc.n);
+      if (!doc.h || !eqBytes(lock, doc.h)) {
+        // Ese código no es mío (casi imposible): pido otro código de amigo
+        game.amigo.code = newFriendCode();
+        save();
+        continue;
+      }
+      // Otro aparato con esta misma partida ya cambió el código de amigo: no revivo la vitrina vieja
+      // (cuando baje la partida nueva de la nube, este aparato pasa solo al código nuevo)
+      if (doc.vitrina && doc.vitrina.cerrada && !close) { friend.mail = []; return null; }
+      friend.mail = doc.gifts;
+      if (!due) return null;
+      const key = await chainKey(doc.e, FRIEND_CHAIN - doc.n - 1); // la llave anterior de la cadena
+      const last = doc.n + 1 >= FRIEND_CHAIN;
+      const fields = {
+        vitrina: { stringValue: snap }, updatedAt: { integerValue: String(Date.now()) },
+        p: { bytesValue: bytesToB64(key) },
+        h: { bytesValue: bytesToB64(last ? await chainKey(doc.e + 1, FRIEND_CHAIN) : key) },
+        n: { integerValue: String(last ? 0 : doc.n + 1) }, e: { integerValue: String(last ? doc.e + 1 : doc.e) },
+      };
+      const seen = claim ? doc.gifts.filter((g) => [5, 10, 15, 20].includes(g.m)) : [];
+      const write = { update: { name: friendDocName(code), fields }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { exists: true } };
+      // Saca del buzón SOLO los regalos que vimos (si llega otro justo ahora, se queda para la próxima)
+      if (seen.length) write.updateTransforms = [{ fieldPath: 'buzon', removeAllFromArray: { values: doc.gifts.map((g) => g.raw) } }];
+      try {
+        await friendCommit(write);
+      } catch (e) {
+        if (e.status === 403 || e.status === 400 || e.status === 409) continue; // otro aparato mío actualizó justo antes: reintento
+        throw e;
+      }
+      friend.lastSnap = snap; friend.lastUp = Date.now(); friend.error = '';
+      friend.mail = claim ? [] : doc.gifts;
+      return seen;
+    }
+    return null;
+  } catch (e) {
+    friend.error = navigator.onLine === false ? 'Sin internet' : 'No se pudo conectar (' + e.message + ')';
+    return null;
+  } finally {
+    friend.busy = false;
+    refreshFriends();
+  }
+}
+// Si tu código de amigo se filtró: recoge el buzón, cierra la vitrina vieja y crea un código nuevo
+async function changeFriendCode() {
+  if (!await ask('¿Cambiar tu código de amigo? El código viejo deja de servir: tendrás que darle el nuevo a tu familia (ellos te vuelven a agregar).', { ok: 'Cambiar', no: 'Cancelar' })) return;
+  const got = await vitrinaUpdate({ claim: true, close: true });
+  if (!got) return say(friend.error ? '⚠️ ' + friend.error : '⚠️ No se pudo cambiar. Prueba otra vez.', 3500);
+  const total = got.reduce((a, g) => a + g.m, 0);
+  if (total) game.coins += total;
+  game.amigo = { name: game.amigo.name };
+  friend.mail = []; friend.lastSnap = '';
+  save();
+  await vitrinaUpdate({ force: true });
+  cloudUpload();
+  say(`🔄 ¡Listo! Tu nuevo código de amigo es ${game.amigo.code || '…'}` + (total ? ` · Recogiste ${total} 🪙 del buzón` : ''), 5000);
+  if (sheetKind === 'friends') buildSheet();
+}
+async function claimMail() {
+  const got = await vitrinaUpdate({ claim: true });
+  if (!got) return say(friend.error ? '⚠️ ' + friend.error : '📬 No se pudo abrir el buzón. Prueba otra vez.', 3500);
+  if (!got.length) return say('📬 Tu buzón está vacío.', 3000);
+  const total = got.reduce((a, g) => a + g.m, 0);
+  game.coins += total;
+  const who = [...new Set(got.map((g) => g.de))].join(', ');
+  save();
+  cloudUpload();
+  fx('🪙');
+  say(`📬 ¡Recibiste ${total} 🪙 de ${who}! 💝`, 5000);
+}
+function giftProblem() {
+  if (!hasHatched()) return 'Primero tiene que nacer tu dino';
+  if (giftsToday() >= GIFTS_PER_DAY) return `Ya hiciste ${GIFTS_PER_DAY} regalos hoy. ¡Mañana más!`;
+  if (game.coins < giftAmount()) return `Te faltan ${giftAmount() - game.coins} 🪙`;
+  return '';
+}
+// Deja monedas en el buzón de un amigo. Quien regala paga.
+async function sendGift(fr) {
+  if (friend.sending) return;
+  if (giftProblem()) return say(giftProblem(), 3500);
+  friend.sending = true;
+  try { await sendGiftNow(fr); } finally { friend.sending = false; }
+}
+async function sendGiftNow(fr) {
+  const m = giftAmount();
+  let doc;
+  try { doc = await friendGet(fr.code); } catch (e) { return say('⚠️ No se pudo conectar con la nube. Revisa tu internet.', 3500); }
+  if (!doc) return say(`No encontramos la manada de ${fr.name}. Revisa su código de amigo.`, 4000);
+  if (doc.vitrina && doc.vitrina.cerrada) return say(`${fr.name} cambió su código de amigo. Pídele el nuevo 🔄`, 4000);
+  const day = utcDay();
+  if (doc.dia === day && doc.rec >= GIFTS_PER_DAY) return say(`${fr.name} ya recibió ${GIFTS_PER_DAY} regalos hoy. ¡Mañana!`, 3500);
+  if (doc.gifts.length >= 10) return say(`El buzón de ${fr.name} está lleno 📬. Espera a que recoja sus regalos.`, 4000);
+  if (game.coins < m) return;
+  const gift = { mapValue: { fields: { de: { stringValue: myName().slice(0, 24) }, m: { integerValue: String(m) }, t: { integerValue: String(Date.now()) } } } };
+  if (game.amigo && game.amigo.code) gift.mapValue.fields.a = { stringValue: game.amigo.code };
+  const newDay = doc.dia !== day;
+  const fields = newDay ? { dia: { stringValue: day }, rec: { integerValue: '1' } } : { dia: { stringValue: day } };
+  const tr = [{ fieldPath: 'buzon', appendMissingElements: { values: [gift] } }];
+  if (!newDay) tr.push({ fieldPath: 'rec', increment: { integerValue: '1' } });
+  try {
+    await friendCommit({ update: { name: friendDocName(fr.code), fields }, updateMask: { fieldPaths: Object.keys(fields) }, updateTransforms: tr, currentDocument: { exists: true } });
+  } catch (e) {
+    return say(e.status === 403 ? `No se pudo: ${fr.name} ya recibió muchos regalos hoy o su buzón está lleno 📬` : '⚠️ No se pudo enviar. Revisa tu internet.', 4000);
+  }
+  game.coins = Math.max(0, game.coins - m);
+  game.giftCount = giftsToday() + 1;
+  game.giftDay = localDay();
+  bump('regalos');
+  checkLogros();
+  save();
+  cloudUpload();
+  fx('🎁');
+  say(`🎁 ¡Le dejaste ${m} 🪙 a ${fr.name} en su buzón! 💝`, 4000);
+}
+async function addFriend(text) {
+  if (/^\s*DINO/i.test(String(text || ''))) throw new Error('Ese es un código de jugador (DINO-…). Pide el código de AMIGO.');
+  const code = normFriend(text);
+  if (!code) throw new Error('Ese código no es válido. Debe verse así: AMIGO-K7QM-4XPA');
+  if (game.amigo && code === game.amigo.code) throw new Error('¡Ese es tu propio código! 😄');
+  if (friendList().some((f) => f.code === code)) throw new Error('Ya está en tu lista de amigos.');
+  if (friendList().length >= FRIEND_MAX) throw new Error(`Tu lista ya tiene ${FRIEND_MAX} amigos.`);
+  let doc;
+  try { doc = await friendGet(code); } catch (e) { throw new Error('No se pudo conectar con la nube. Revisa tu internet.'); }
+  if (!doc || !doc.vitrina) throw new Error('No hay ninguna manada con ese código.');
+  if (doc.vitrina.cerrada) throw new Error('Ese código de amigo ya no se usa: pídele el nuevo.');
+  const name = String(doc.vitrina.quien || 'Amigo').slice(0, 24);
+  friendList().push({ code, name });
+  checkLogros();
+  save();
+  return name;
+}
+const shareText = () => `🦖 ¡Visita mi manada en DinoPet! Mi código de amigo es ${game.amigo.code}\n\nÁbrelo en ${location.origin + location.pathname} → 👥 Amigos → Agregar amigo.`;
+
+let visit = null; // { name, code, vitrina } mientras miras una manada
+async function visitFriend(fr, own = false) {
+  let doc;
+  try { doc = await friendGet(fr.code); } catch (e) { return say('⚠️ No se pudo conectar con la nube. Revisa tu internet.', 3500); }
+  if (!doc || !doc.vitrina) return say(own ? 'Tu vitrina todavía no está lista. Prueba en un minuto ☁️' : `No encontramos la manada de ${fr.name}.`, 3500);
+  if (doc.vitrina.cerrada) return say(`${fr.name} cambió su código de amigo. Pídele el nuevo 🔄`, 4000);
+  if (!own && doc.vitrina.quien) { fr.name = String(doc.vitrina.quien).slice(0, 24); save(); }
+  visit = { name: own ? 'Tu manada' : fr.name, own, vitrina: doc.vitrina };
+  openSheet('visit');
+}
+// Solo se dibuja lo que se reconoce (especies, colores, etc. del juego): nada de HTML ajeno
+function cleanPaint(p) {
+  if (!p || typeof p !== 'object') return null;
+  const num = (x, lo, hi) => (typeof x === 'number' && isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x))) : null);
+  const out = { h: num(p.h, 0, 360), sat: num(p.sat, 0, 100), sh: num(p.sh, -360, 360) || 0, pattern: PATTERNS[p.pattern] ? p.pattern : 'solid' };
+  if (out.h == null || out.sat == null) return null;
+  if (p.h2 != null) out.h2 = num(p.h2, 0, 360);
+  if (p.sat2 != null) out.sat2 = num(p.sat2, 0, 100);
+  return out;
+}
+function buildVisitSheet() {
+  const v = visit && visit.vitrina;
+  els.sheetTitle.textContent = visit ? (visit.own ? 'Así te ven tus amigos 👀' : `Manada de ${visit.name}`) : 'Manada';
+  if (!v) return;
+  const dinos = (Array.isArray(v.dinos) ? v.dinos : []).slice(0, CONFIG.MAX_DINOS);
+  addText('sheet-note', `${dinos.length} dino(s)` + (v.nido > 0 ? ` · 🪺 ${v.nido | 0} huevo(s) en el nido` : '') + ` · 🏅 ${v.logros | 0} logro(s)`);
+  const grid = document.createElement('div');
+  grid.className = 'visit-grid';
+  for (const d of dinos) {
+    const sp = SPECIES[d.sp] ? d.sp : null;
+    const st = STAGES.includes(d.st) ? d.st : 'baby';
+    const col = COLORS[d.c] ? d.c : 'green';
+    const g = GENDERS[d.g] ? d.g : null;
+    const t = st === 'adult' && TEMPERS[d.t] ? d.t : null;
+    const md = ['sleep', 'sick', 'happy'].includes(d.md) ? d.md : 'happy';
+    const card = document.createElement('div');
+    card.className = 'visit-card';
+    const art = document.createElement('div');
+    art.className = 'visit-art';
+    art.appendChild(makePet(st, md, t, sp, col, g, cleanPaint(d.pa)));
+    const name = document.createElement('b');
+    name.textContent = String(d.n || 'Dino').slice(0, 12) + (g ? ' ' + GENDERS[g].symbol : '') + ((d.gen | 0) ? ` ✨${d.gen | 0}` : '');
+    const info = document.createElement('small');
+    info.textContent = `${STAGE_LABEL[st]} ${sp ? SPECIES[sp].label : ''}`.trim() + (t ? ' ' + TEMPERS[t].label : '') +
+      ` · ${fmtAge(Math.max(0, Number(d.age) || 0))}` + (md === 'sleep' ? ' · 💤' : md === 'sick' ? ' · 🤒' : '');
+    card.append(art, name, info);
+    grid.appendChild(card);
+  }
+  els.sheetList.appendChild(grid);
+  if (!dinos.length) addText('sheet-note', 'Todavía no hay dinos en esta manada.');
+  addRow({ icon: '⬅️', name: 'Volver a Amigos', info: '', right: '', onClick: () => { visit = null; openSheet('friends'); } });
+}
+
+function buildFriendsSheet() {
+  els.sheetTitle.textContent = 'Amigos 👥';
+  if (!cloudOn()) return addText('sheet-note', 'Los amigos necesitan la nube ☁️.');
+  if (!cloud.code || !hasHatched()) return addText('sheet-note', '🥚 Cuando nazca tu primer dino tendrás tu código de amigo.');
+  if (!game.amigo || !game.amigo.code) {
+    addText('sheet-note', '☁️ Preparando tu código de amigo…');
+    if (!friend.busy) vitrinaUpdate({ force: true }).then(() => { if (sheetKind === 'friends') buildSheet(); });
+    return;
+  }
+  // Tu código de amigo
+  addText('section-title', '🪪 Tu código de amigo');
+  const box = document.createElement('div');
+  box.className = 'cloud-code friend-code';
+  box.innerHTML = '<small>Dáselo a tu familia</small><b></b>';
+  box.querySelector('b').textContent = game.amigo.code;
+  els.sheetList.appendChild(box);
+  addText('sheet-note', '🔒 Con este código solo pueden mirar tu manada y dejarte monedas. NO sirve para abrir, cambiar ni borrar tu partida. Tu código de jugador (DINO-…) no se comparte nunca.');
+  addRow({
+    icon: '📤', name: 'Compartir mi código', info: 'Por WhatsApp o donde quieras.', right: '',
+    onClick: async () => {
+      const text = shareText();
+      if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text); say('📋 ¡Copiado! Pégalo en WhatsApp.', 3500); }
+      catch (e) { say(`Tu código de amigo es ${game.amigo.code} 📝`, 6000); }
+    },
+  });
+  addRow({
+    icon: '📋', name: 'Copiar mi código', info: game.amigo.code, right: '',
+    onClick: async () => {
+      try { await navigator.clipboard.writeText(game.amigo.code); say('📋 ¡Código de amigo copiado!', 3000); }
+      catch (e) { say(`Tu código de amigo es ${game.amigo.code} 📝`, 6000); }
+    },
+  });
+  addRow({
+    icon: '✏️', name: `Tu nombre: ${esc(myName())}`, info: 'Así te ven tus amigos. Toca para cambiarlo.', right: '',
+    onClick: async () => {
+      const n = await ask('¿Cómo quieres que te vean tus amigos?', { ok: 'Guardar', no: 'Cancelar', input: myName() });
+      if (n && n.trim()) { game.amigo.name = n.trim().slice(0, 10); save(); vitrinaUpdate({ force: true }); buildSheet(); }
+    },
+  });
+  addRow({ icon: '👀', name: 'Ver mi vitrina', info: 'Así ven tu manada tus amigos.', right: '', onClick: () => visitFriend({ code: game.amigo.code, name: myName() }, true) });
+  addRow({ icon: '🔄', name: 'Cambiar mi código de amigo', info: 'Solo si se lo dieron a alguien que no conoces. El viejo deja de servir.', right: '', disabled: friend.busy, onClick: changeFriendCode });
+
+  // Buzón
+  addText('section-title', '📬 Tu buzón');
+  const mail = friend.mail.filter((g) => [5, 10, 15, 20].includes(g.m));
+  const total = mail.reduce((a, g) => a + g.m, 0);
+  addRow({
+    icon: '📬', name: mail.length ? `Recoger ${total} 🪙` : 'Buzón vacío',
+    info: mail.length ? `De ${esc([...new Set(mail.map((g) => g.de))].join(', '))}` : (friend.busy ? 'Revisando…' : 'Toca para revisar si llegó algo.'),
+    right: mail.length ? `🪙${total}` : '🔄',
+    disabled: friend.busy,
+    onClick: async () => { if (mail.length) await claimMail(); else await vitrinaUpdate(); buildSheet(); render(); },
+  });
+  if (friend.error) addText('r-reason', '⚠️ ' + friend.error);
+
+  // Lista de amigos
+  addText('section-title', '🦖 Tus amigos');
+  const left = GIFTS_PER_DAY - giftsToday();
+  addText('sheet-note', `🎁 Regalos de hoy: ${giftsToday()}/${GIFTS_PER_DAY}. Tu próximo regalo vale ${giftAmount()} 🪙 (lo pagas tú). Mientras más regalos haces, más valen.`);
+  if (!friendList().length) addText('sheet-note', 'Todavía no tienes amigos. Pide su código de amigo y agrégalo abajo.');
+  for (const fr of friendList()) {
+    const row = document.createElement('div');
+    row.className = 'friend-row';
+    const nm = document.createElement('span');
+    nm.className = 'friend-name';
+    nm.textContent = fr.name;
+    const bV = document.createElement('button');
+    bV.className = 'friend-btn';
+    bV.textContent = '👀 Ver';
+    bV.onclick = () => visitFriend(fr);
+    const bG = document.createElement('button');
+    bG.className = 'friend-btn gift';
+    bG.textContent = `🎁 ${giftAmount()}🪙`;
+    bG.disabled = left <= 0 || game.coins < giftAmount();
+    bG.onclick = async () => {
+      if (!await ask(`¿Regalarle ${giftAmount()} 🪙 a ${fr.name}? Las monedas salen de tu bolsa.`, { ok: 'Regalar 🎁', no: 'Cancelar' })) return;
+      bG.disabled = true;
+      await sendGift(fr);
+      if (sheetKind === 'friends') buildSheet();
+      render();
+    };
+    const bX = document.createElement('button');
+    bX.className = 'friend-btn del';
+    bX.textContent = '✕';
+    bX.setAttribute('aria-label', 'Quitar amigo');
+    bX.onclick = async () => {
+      if (!await ask(`¿Quitar a ${fr.name} de tu lista de amigos?`, { ok: 'Quitar', no: 'Cancelar' })) return;
+      game.friends = friendList().filter((f) => f !== fr);
+      save(); buildSheet();
+    };
+    row.append(nm, bV, bG, bX);
+    els.sheetList.appendChild(row);
+  }
+  if (giftProblem() && friendList().length) addText('r-reason', giftProblem());
+
+  addText('section-title', '➕ Agregar amigo');
+  const input = document.createElement('input');
+  input.className = 'code-input';
+  input.placeholder = 'AMIGO-XXXX-XXXX';
+  input.autocomplete = 'off';
+  input.autocapitalize = 'characters';
+  els.sheetList.appendChild(input);
+  const err = document.createElement('p');
+  err.className = 'r-reason code-err';
+  addRow({
+    icon: '➕', name: 'Agregar', info: 'Pega o escribe el código de amigo que te dieron.', right: '',
+    onClick: async () => {
+      err.textContent = '';
+      if (!input.value.trim() && navigator.clipboard && navigator.clipboard.readText) {
+        try { input.value = await navigator.clipboard.readText(); } catch (e) { /* a mano */ }
+      }
+      try { const name = await addFriend(input.value); say(`🤝 ¡${name} ya es tu amigo!`, 3500); buildSheet(); }
+      catch (e) { err.textContent = '⚠️ ' + e.message; }
+    },
+  });
+  els.sheetList.appendChild(err);
+}
+const friendsBtn = document.getElementById('btn-friends');
+function refreshFriends() {
+  const n = friend.mail.filter((g) => [5, 10, 15, 20].includes(g.m)).length;
+  friendsBtn.dataset.n = n || '';
+  friendsBtn.classList.toggle('has-gift', n > 0);
+  if (sheetKind === 'friends' && document.getElementById('ask').classList.contains('hidden')) {
+    const active = document.activeElement;
+    if (!(active && active.classList && active.classList.contains('code-input'))) buildSheet();
+  }
+}
+friendsBtn.addEventListener('click', () => { openSheet('friends'); if (game.amigo && !friend.busy) vitrinaUpdate(); });
+
 const NEWS = {
+  '2.3': [
+    '👥 ¡Amigos! Toca 👥 arriba: tienes un código de amigo para darle a tu familia. Con él pueden ver tu manada y dejarte monedas, pero NUNCA abrir ni cambiar tu partida.',
+    '👀 Visita la manada de tus amigos y mira cómo están sus dinos.',
+    '🎁 Regala monedas: hasta 5 regalos al día (los pagas tú). Mientras más regalos haces, más valen: 5, 10, 15 y hasta 20 🪙. Lo que te regalan llega a tu buzón 📬.',
+    '🏅 Logros: cumple metas y gana ⭐ para el dino que estás mirando. Toca 🏅 arriba para verlos.',
+    '🎆 Año Nuevo: el 31 de diciembre y el 1 de enero hay fiesta en la selva, gorritos, fuegos artificiales a medianoche y un regalo de 27 🪙.',
+  ],
   '2.2': [
     '🎮 ¡Minijuegos nuevos en 🦴 Jugar! Aparecen arriba de las actividades.',
     '🦴 Memoria fósil: voltea las piedras y encuentra las parejas de fósiles. Mientras menos jugadas, más premio.',
@@ -2383,6 +3003,7 @@ function sell(d) {
   const price = sellPrice(d);
   const viewing = state;
   game.coins += price;
+  bump('ventas');
   game.dinos.splice(game.dinos.indexOf(d), 1);
   const i = game.dinos.indexOf(viewing);
   const next = i >= 0 ? i : Math.max(0, game.dinos.findIndex((x) => !x.dead));
@@ -2785,7 +3406,9 @@ els.name.addEventListener('click', async () => {
 
 function restart() {
   // Empezar de cero: dino nuevo, monedas iniciales, nido vacío y sin desbloqueos
-  game = newGame();
+  // Tu código de amigo, tus amigos y tus logros se quedan (no son parte de la manada)
+  const keep = { amigo: game.amigo, friends: game.friends, giftDay: game.giftDay, giftCount: game.giftCount, stats: game.stats, logros: game.logros, events: game.events };
+  game = Object.assign(newGame(), keep);
   state = game.dinos[0];
   progress = newProgress();
   saveProgress();
@@ -2895,6 +3518,14 @@ setTimeout(showNews, 3500);
 refreshAdvent();
 refreshInv();
 setInterval(refreshAdvent, 60 * 1000);
+// V2.3: logros, Año Nuevo y amigos
+checkLogros();
+setInterval(checkLogros, 5000);
+refreshNewYear();
+setInterval(refreshNewYear, 60 * 1000);
+setInterval(nyTick, 500);
+setTimeout(() => vitrinaUpdate(), 6000);               // después de revisar la nube
+setInterval(() => { if (!document.hidden) vitrinaUpdate(); }, 3 * 60 * 1000); // revisa el buzón y actualiza tu vitrina
 takeDailyBackup();
 setInterval(takeDailyBackup, 30 * 60 * 1000); // por si la app queda abierta de un día para otro
 // Pide al celular que no borre la partida para liberar espacio

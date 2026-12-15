@@ -1417,3 +1417,113 @@ canvas.volcano-run {
   border: 3px solid var(--ink); border-radius: 12px;
   touch-action: none; cursor: pointer;
 }
+
+/* ====== V2.3: 👥 Amigos, 🏅 Logros y 🎆 Año Nuevo ====== */
+#btn-friends { position: relative; background: #8fc4ff; }
+#btn-logros { position: relative; background: #ffd23f; }
+#btn-ny { position: relative; background: #3b2a6b; }
+#btn-ny.has-gift { animation: giftWiggle 1.6s ease-in-out infinite; }
+#btn-friends.has-gift::after, #btn-logros.has-gift::after, #btn-ny.has-gift::after {
+  content: attr(data-n);
+  position: absolute; top: -7px; right: -7px;
+  min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box;
+  border-radius: 9px; border: 2px solid var(--ink);
+  background: #ff6fb5; color: var(--ink);
+  font-size: 10px; line-height: 13px; text-align: center;
+}
+/* Con muchos botones arriba, el título se achica para que todo quepa */
+.mini-group { gap: 5px; }
+.brand .mini { flex: none; }
+/* La carcasa mide como máximo 380 px: con tantos botones arriba (V2.3) el título no cabe,
+   así que se esconde (el nombre ya está en el ícono de la app) y los botones son un poco más chicos */
+.brand-text { display: none; }
+.mini { width: 29px; height: 29px; font-size: 12px; }
+.mini-group { gap: 4px; }
+@media (max-width: 330px) {
+  .mini { width: 26px; height: 26px; font-size: 11px; }
+  .mini-group { gap: 3px; }
+}
+
+/* 👥 Amigos */
+.friend-code b { font-size: 14px; }
+.friend-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px; margin-bottom: 8px;
+  background: #fffaf0; border: 3px solid var(--ink); border-radius: 12px 14px 10px 14px;
+}
+.friend-name { flex: 1; min-width: 0; font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friend-btn {
+  border: 2px solid var(--ink); border-radius: 9px; background: #9ad8c4;
+  padding: 6px 7px; font: bold 11px system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink);
+}
+.friend-btn.gift { background: #ffd23f; }
+.friend-btn.del { background: #f3d5d5; padding: 6px 8px; }
+.friend-btn:disabled { opacity: .45; }
+.friend-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.visit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.visit-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 6px; background: linear-gradient(#d3dc9f, var(--lcd) 70%);
+  border: 3px solid var(--ink); border-radius: 12px; text-align: center;
+}
+.visit-art { height: 92px; display: flex; align-items: flex-end; justify-content: center; overflow: visible; }
+.visit-art .pet { transform: scale(.62); transform-origin: bottom center; }
+.visit-card b { font-size: 8px; }
+.visit-card small { font: 10px system-ui, sans-serif; opacity: .85; line-height: 1.3; }
+
+/* 🎆 Año Nuevo */
+.ny-flags, .ny-sign, .partyhat { display: none; }
+.newyear .ny-flags {
+  display: flex; justify-content: space-around;
+  position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 2; pointer-events: none;
+  border-top: 2px solid rgba(30, 30, 50, .6);
+}
+.ny-flags i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 14px solid #ffd23f; }
+.ny-flags i:nth-child(3n+1) { border-top-color: #ff4d8d; }
+.ny-flags i:nth-child(3n+2) { border-top-color: #5bc0ff; }
+.newyear .ny-sign {
+  display: block; position: absolute; z-index: 2; pointer-events: none;
+  right: 8px; top: 28px; padding: 4px 6px;
+  font-size: 10px; color: #ffd23f; background: rgba(40, 25, 80, .78);
+  border: 2px solid var(--ink); border-radius: 8px; text-shadow: 1px 1px 0 var(--ink);
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+.newyear.ny-show { background: linear-gradient(#141a3a, #2b2f5c 60%, var(--lcd)); }
+.fireworks { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.fw { position: absolute; width: 0; height: 0; }
+.fw i {
+  position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%;
+  background: hsl(var(--fw-h) 95% 62%); box-shadow: 0 0 6px hsl(var(--fw-h) 95% 62%);
+  transform: rotate(var(--a)) translateY(0); opacity: 0;
+  animation: fwBurst 1.5s ease-out forwards;
+}
+.fw.big i { width: 6px; height: 6px; animation-name: fwBurstBig; }
+@keyframes fwBurst {
+  0% { transform: rotate(var(--a)) translateY(0) scale(.6); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-38px) scale(.3); opacity: 0; }
+}
+@keyframes fwBurstBig {
+  0% { transform: rotate(var(--a)) translateY(0) scale(.7); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-58px) scale(.3); opacity: 0; }
+}
+/* Gorrito de fiesta 🥳 (en Año Nuevo reemplaza al gorro de Papá Noel) */
+.newyear .pet:not(.mood-dead) .santahat { display: none !important; }
+.newyear .pet:not(.mood-dead) .partyhat {
+  display: block; position: absolute; z-index: 5;
+  left: 50%; top: calc(var(--size) * -.34);
+  width: calc(var(--size) * .3); height: calc(var(--size) * .4);
+  transform: translateX(-30%) rotate(10deg);
+}
+.newyear .pet:not(.mood-dead) .partyhat::before {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(135deg, #ff4d8d 0 6px, #ffd23f 6px 12px, #5bc0ff 12px 18px);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.newyear .pet:not(.mood-dead) .partyhat i {
+  position: absolute; left: 50%; top: -8%; transform: translateX(-50%);
+  width: calc(var(--size) * .1); height: calc(var(--size) * .1); border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 2px var(--ink);
+}
+.newyear .pet.stage-baby .partyhat { top: calc(var(--size) * -.28); }

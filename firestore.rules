@@ -1,7 +1,12 @@
 rules_version = '2';
-// Reglas de DinoPet: cada partida vive en partidas/<código de jugador>.
-// Se puede leer o guardar UNA partida si sabes su código, pero nadie puede listar
-// todas las partidas ni borrarlas. Todo lo demás está cerrado.
+// Reglas de DinoPet.
+// • partidas/<código de jugador>: se puede leer o guardar UNA partida si sabes su código,
+//   pero nadie puede listar todas las partidas ni borrarlas.
+// • amigos/<código de amigo> (V2.3): la "vitrina" de tu manada para la familia.
+//   Con el código de amigo solo se puede MIRAR la manada y DEJAR monedas en el buzón.
+//   Cambiar la vitrina o vaciar el buzón exige la llave secreta del dueño: se comprueba
+//   con una cadena de llaves (sha256(p) == h), así la llave nunca queda a la vista.
+//   La vitrina no tiene el código de jugador ni la partida: no hay forma de llegar a ellos.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /partidas/{code} {
@@ -13,6 +18,59 @@ service cloud.firestore {
         && request.resource.data.updatedAt is int;
       allow list, delete: if false;
     }
+
+    match /amigos/{code} {
+      function okCode() { return code.matches('AMIGO-[A-Z0-9]{4}-[A-Z0-9]{4}'); }
+      function fields() { return ['vitrina', 'h', 'p', 'n', 'e', 'buzon', 'dia', 'rec', 'updatedAt']; }
+      function okDoc(d) {
+        return d.keys().hasOnly(fields())
+          && d.vitrina is string && d.vitrina.size() < 20000
+          && d.h is bytes && d.h.size() == 32
+          && d.n is int && d.e is int
+          && d.buzon is list && d.buzon.size() <= 10
+          && d.dia is string && d.dia.size() <= 10
+          && d.rec is int && d.rec >= 0 && d.rec <= 5
+          && d.updatedAt is int;
+      }
+      // Un regalo: de (nombre de quien regala), a (su código de amigo), m (monedas), t (hora)
+      function okGift(g) {
+        return g is map && g.keys().hasOnly(['de', 'a', 'm', 't']) && g.keys().hasAll(['de', 'm', 't'])
+          && g.de is string && g.de.size() > 0 && g.de.size() <= 24
+          && (!('a' in g) || (g.a is string && g.a.matches('AMIGO-[A-Z0-9]{4}-[A-Z0-9]{4}')))
+          && g.m in [5, 10, 15, 20]
+          && g.t is int;
+      }
+      // Día de hoy en la hora de la nube (UTC), ej. "2027-1-5": así nadie puede saltarse el límite diario
+      function today() {
+        return string(request.time.year()) + '-' + string(request.time.month()) + '-' + string(request.time.day());
+      }
+      function nw() { return request.resource.data; }
+      function old() { return resource.data; }
+
+      allow get: if okCode();
+      // Crear la vitrina: buzón vacío
+      allow create: if okCode() && okDoc(nw()) && !('p' in nw())
+        && nw().buzon.size() == 0 && nw().rec == 0;
+      allow update: if okCode() && okDoc(nw()) && (
+        // 🔑 El dueño: muestra la llave anterior de la cadena. Puede cambiar la vitrina y
+        // sacar regalos del buzón (al recogerlos), pero no meterse regalos ni tocar el contador del día.
+        ('p' in nw() && nw().p is bytes && hashing.sha256(nw().p) == old().h
+          && old().buzon.hasAll(nw().buzon) && nw().buzon.size() <= old().buzon.size()
+          && nw().rec == old().rec && nw().dia == old().dia)
+        ||
+        // 🎁 Un amigo: solo agrega UN regalo al final del buzón. Lo demás queda igual.
+        // Máximo 5 regalos recibidos por día.
+        (nw().diff(old()).affectedKeys().hasOnly(['buzon', 'dia', 'rec'])
+          && nw().buzon.size() == old().buzon.size() + 1
+          && (old().buzon.size() == 0 || nw().buzon[0:old().buzon.size()] == old().buzon)
+          && okGift(nw().buzon[old().buzon.size()])
+          && nw().dia == today()
+          && ((old().dia == today() && nw().rec == old().rec + 1)
+            || (old().dia != today() && nw().rec == 1)))
+      );
+      allow list, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
