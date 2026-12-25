@@ -14,7 +14,7 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 
 const CONFIG = {
-  VERSION: '2.2',                // versión del juego (se ve en 💾)
+  VERSION: '2.2.1',                // versión del juego (se ve en 💾)
   BACKUPS_KEY: 'dinopet-copias',   // copias automáticas en este celular
   BACKUPS_MAX: 3,                  // guarda las de los últimos 3 días
   // 🎄 Calendario de Adviento: día 1 = 6/12/2026 … día 20 = 25/12/2026
@@ -1321,11 +1321,14 @@ function buildSheet() {
       : 'Hoy ya ganó todos los premios: puedes seguir jugando por diversión 💖');
     for (const [id, mg] of Object.entries(MINIGAMES)) {
       const reason = miniProblem(mg);
-      const rec = id === 'volcano' ? bests().volcano : bests()['memory' + (s.stage === 'baby' ? 4 : 6)];
+      const lvl = id === 'memory' ? memoryMaxLevel() : id === 'mahjong' ? mahjongMaxLevel() : 0;
+      const rec = id === 'volcano' ? bests().volcano : id === 'memory' ? bests()['memory' + MEMORY_LEVELS[lvl]] : bests()['mahjong' + lvl];
+      const recText = !rec ? '' : id === 'volcano' ? `  🏅 ${rec}` : id === 'memory' ? `  🏅 ${rec} jugadas` : `  🏅 ${fmtClock(rec)}`;
+      const lvlText = id === 'memory' ? `  📶 Nivel ${lvl + 1} de ${MEMORY_LEVELS.length}` : id === 'mahjong' ? `  📶 ${MAHJONG_LEVELS[lvl].name}` : '';
       addRow({
         icon: mg.icon, name: mg.name,
         info: (mg.style === 'active' ? '💪 ' : '😌 ') + mg.info + '  ' + fmtEffects({ energy: mg.energy, hunger: mg.hunger }) +
-          `  hasta 🪙+${mg.coins} ⭐+${mg.pts}` + (rec ? `  🏅 ${rec}${id === 'volcano' ? '' : ' jugadas'}` : ''),
+          `  hasta 🪙+${mg.coins} ⭐+${mg.pts}` + lvlText + recText,
         right: 'Jugar',
         disabled: !!reason, reason,
         onClick: () => { closeSheet(); startMinigame(id); },
@@ -1872,8 +1875,36 @@ const MINIGAMES = {
   volcano: { icon: '🌋', name: 'Salto del volcán', style: 'active',
              info: 'Toca la pantalla para saltar rocas y lava. ¡Llega lo más lejos que puedas!',
              energy: -8, hunger: -4, happiness: 16, coins: 10, pts: 5 },
+  mahjong: { icon: '🀄', name: 'Mahjong jurásico', style: 'calm',
+             info: 'Junta fichas iguales que estén libres hasta vaciar el tablero.',
+             energy: -5, hunger: -2, happiness: 15, coins: 10, pts: 5 },
 };
-const MEMORY_FOSSILS = ['🦴', '🥚', '🐾', '🦷', '🐚', '🪨', '🌿', '☄️', '🍖', '🌋'];
+const MEMORY_FOSSILS = ['🦴', '🥚', '🐾', '🦷', '🐚', '🪨', '🌿', '☄️', '🍖', '🌋', '🦕', '🦖'];
+// 🦴 Memoria progresiva (V2.2.1): cada 5 victorias se abre un tablero más grande.
+// El más grande (4 × 6 = 24 piedras) cabe cómodo en la pantalla de un iPhone.
+const MEMORY_LEVELS = [4, 6, 8, 10, 12];  // parejas de cada nivel
+const MINI_WINS_TO_LEVEL = 5;            // victorias para abrir el siguiente nivel
+// 🀄 Mahjong jurásico (V2.2.1): fácil, medio (tras 5 victorias) y difícil (tras 10)
+const MAHJONG_LEVELS = [
+  { name: 'Fácil', wins: 0, mult: 1, types: 6,
+    // capas: [columna inicial, fila inicial, columnas, filas]
+    layers: [[0, 0, 6, 3], [1, 1, 4, 1], [2, 1, 2, 1]] },
+  { name: 'Medio', wins: 5, mult: 1.5, types: 9,
+    layers: [[0, 0, 6, 4], [1, 1, 4, 2], [2, 1, 2, 2]] },
+  { name: 'Difícil', wins: 10, mult: 2, types: 12,
+    layers: [[0, 0, 6, 5], [1, 1, 4, 3], [2, 1, 2, 2], [2, 1, 2, 1]] },
+];
+const MAHJONG_TILES = ['🦖', '🦕', '🥚', '🦴', '🌋', '🌴', '🐾', '🦷', '☄️', '🪨', '🌿', '🍖'];
+// Victorias de cada minijuego (para abrir niveles). Es de la partida, no de cada dino.
+const miniProg = (id) => {
+  if (!game.miniProg || typeof game.miniProg !== 'object') game.miniProg = {};
+  const p = game.miniProg[id];
+  if (!p || typeof p !== 'object') return (game.miniProg[id] = { wins: 0 });
+  if (!(p.wins >= 0)) p.wins = 0; // dato dañado o negativo: vuelve a 0
+  return p;
+};
+const memoryMaxLevel = () => Math.min(MEMORY_LEVELS.length - 1, Math.floor((miniProg('memory').wins | 0) / MINI_WINS_TO_LEVEL));
+const mahjongMaxLevel = () => MAHJONG_LEVELS.reduce((a, l, i) => ((miniProg('mahjong').wins | 0) >= l.wins ? i : a), 0);
 const VOLCANO_GOAL = 300; // con esta distancia el premio es completo
 
 const bests = () => (game.best && typeof game.best === 'object' ? game.best : (game.best = {}));
@@ -1918,7 +1949,7 @@ function startMinigame(id) {
   mini.dino = state;
   miniEls.title.textContent = `${mg.icon} ${mg.name}`;
   miniEls.box.classList.remove('hidden');
-  (id === 'memory' ? memoryStart : volcanoStart)();
+  ({ memory: memoryStart, volcano: volcanoStart, mahjong: mahjongStart }[id])();
 }
 
 function closeMinigame() {
@@ -1930,7 +1961,8 @@ function closeMinigame() {
 }
 
 // perf: de 0 a 1 (qué tan bien le fue). record: texto del récord o ''
-function finishMinigame(perf, summary, record) {
+// mult: más premio en los niveles grandes · win: cuenta como victoria para abrir niveles
+function finishMinigame(perf, summary, record, { mult = 1, win = false, level = '' } = {}) {
   const mg = MINIGAMES[mini.id];
   const id = mini.id;
   miniStop();
@@ -1943,8 +1975,8 @@ function finishMinigame(perf, summary, record) {
     const today = Math.floor(game.time / DAY);
     s.miniCount = miniToday(s) + 1;
     s.miniDay = today;
-    const coins = Math.round(mg.coins * perf);
-    const pts = Math.max(1, Math.round(mg.pts * perf));
+    const coins = Math.round(mg.coins * perf * mult);
+    const pts = Math.max(1, Math.round(mg.pts * perf * mult));
     game.coins += coins;
     if (growing()) s.care[mg.style] += pts;
     prize = `${coins ? `+${coins} 🪙  ` : ''}⭐+${pts}` + gainPoints(pts);
@@ -1952,6 +1984,21 @@ function finishMinigame(perf, summary, record) {
     prize += left ? `\nPartidas con premio que quedan hoy: ${left}` : '\nYa ganó todos los premios de hoy. ¡Mañana más!';
   } else {
     prize = 'Hoy ya ganó todos los premios: esta fue solo por diversión 💖';
+  }
+  if (win) {
+    const p = miniProg(id);
+    const before = id === 'memory' ? memoryMaxLevel() : id === 'mahjong' ? mahjongMaxLevel() : 0;
+    p.wins = (p.wins | 0) + 1;
+    const after = id === 'memory' ? memoryMaxLevel() : id === 'mahjong' ? mahjongMaxLevel() : 0;
+    if (after > before) {
+      level = id === 'memory' ? `🔓 ¡Nuevo tablero! Nivel ${after + 1}: ${MEMORY_LEVELS[after]} parejas`
+        : `🔓 ¡Se abrió el nivel ${MAHJONG_LEVELS[after].name}!`;
+      fx('🔓');
+    } else if (id === 'memory' && after < MEMORY_LEVELS.length - 1) {
+      level = `Victorias: ${p.wins - after * MINI_WINS_TO_LEVEL}/${MINI_WINS_TO_LEVEL} para el tablero de ${MEMORY_LEVELS[after + 1]} parejas`;
+    } else if (id === 'mahjong' && after < MAHJONG_LEVELS.length - 1) {
+      level = `Victorias: ${p.wins}/${MAHJONG_LEVELS[after + 1].wins} para el nivel ${MAHJONG_LEVELS[after + 1].name}`;
+    }
   }
   render();
   save();
@@ -1964,7 +2011,7 @@ function finishMinigame(perf, summary, record) {
   big.className = 'ghost';
   big.textContent = perf >= 0.9 ? '🏆' : perf >= 0.5 ? '🎉' : mg.icon;
   const text = document.createElement('p');
-  text.textContent = summary + (record ? '\n' + record : '') + '\n\n' + prize;
+  text.textContent = summary + (record ? '\n' + record : '') + (level ? '\n' + level : '') + '\n\n' + prize;
   const btns = document.createElement('div');
   btns.className = 'ask-btns';
   const again = document.createElement('button');
@@ -1974,22 +2021,39 @@ function finishMinigame(perf, summary, record) {
   out.className = 'big-btn ask-no';
   out.textContent = 'Salir';
   out.onclick = closeMinigame;
-  again.onclick = () => { closeMinigame(); startMinigame(id); };
+  again.onclick = () => { closeMinigame(); startMinigame(id); }; // vuelve a empezar en el nivel más alto abierto
   btns.append(out, again);
   card.append(big, text, btns);
   miniEls.area.appendChild(card);
   miniEls.help.textContent = '';
 }
 
-/* --- 🦴 Memoria fósil --- */
-function memoryStart() {
-  const pairs = state.stage === 'baby' ? 4 : 6;
+/* --- Selector de nivel (arriba del tablero, antes de la primera jugada) --- */
+function miniLevelPicker(labels, max, current, onPick) {
+  const row = document.createElement('div');
+  row.className = 'mini-levels';
+  labels.forEach((label, i) => {
+    const b = document.createElement('button');
+    b.className = 'mini-level' + (i === current ? ' on' : '');
+    b.textContent = i <= max ? label : '🔒';
+    b.disabled = i > max;
+    b.onclick = () => { if (i !== current) onPick(i); };
+    row.appendChild(b);
+  });
+  return row;
+}
+
+/* --- 🦴 Memoria fósil (progresiva desde la V2.2.1) --- */
+function memoryStart(level = memoryMaxLevel()) {
+  level = Math.max(0, Math.min(level, memoryMaxLevel()));
+  const pairs = MEMORY_LEVELS[level];
   const icons = [...MEMORY_FOSSILS].sort(() => Math.random() - 0.5).slice(0, pairs);
   const deck = [...icons, ...icons].sort(() => Math.random() - 0.5);
   const m = { pairs, found: 0, moves: 0, open: [], lock: false };
+  const picker = miniLevelPicker(MEMORY_LEVELS.map((n, i) => `${i + 1}`), memoryMaxLevel(), level, (i) => memoryStart(i));
   const grid = document.createElement('div');
-  grid.className = 'memory-grid';
-  const show = () => { miniEls.score.textContent = `Parejas ${m.found}/${pairs} · Jugadas ${m.moves}`; };
+  grid.className = 'memory-grid' + (pairs >= 10 ? ' small' : '');
+  const show = () => { miniEls.score.textContent = `Nivel ${level + 1} · Parejas ${m.found}/${pairs} · Jugadas ${m.moves}`; };
   deck.forEach((icon) => {
     const b = document.createElement('button');
     b.className = 'memory-card';
@@ -1999,6 +2063,7 @@ function memoryStart() {
     b.querySelector('.front').textContent = icon;
     b.addEventListener('click', () => {
       if (m.lock || b.classList.contains('up')) return;
+      picker.remove(); // ya empezó: el nivel no se cambia a la mitad
       b.classList.add('up');
       m.open.push(b);
       if (m.open.length < 2) return;
@@ -2016,8 +2081,9 @@ function memoryStart() {
           let record = '';
           if (!best || m.moves < best) { bests()[key] = m.moves; record = best ? `🏅 ¡Nuevo récord! (antes ${best})` : ''; }
           else record = `Récord: ${best} jugadas`;
-          miniLater(() => finishMinigame(1 - misses / (pairs * 1.5),
-            `¡Encontraste las ${pairs} parejas en ${m.moves} jugadas!`, record), 600);
+          miniLater(() => finishMinigame(1 - misses / (pairs * (level >= 2 ? 2 : 1.5)), // tableros grandes: más tolerantes
+            `¡Encontraste las ${pairs} parejas en ${m.moves} jugadas!`, record,
+            { mult: 1 + 0.25 * level, win: true }), 600);
         }
       } else {
         m.lock = true;
@@ -2028,9 +2094,150 @@ function memoryStart() {
     grid.appendChild(b);
   });
   miniEls.area.innerHTML = '';
+  if (memoryMaxLevel() > 0) miniEls.area.appendChild(picker);
   miniEls.area.appendChild(grid);
-  miniEls.help.textContent = 'Toca dos piedras. Si esconden el mismo fósil, ¡son pareja!';
+  const next = level < MEMORY_LEVELS.length - 1 && level === memoryMaxLevel()
+    ? ` Gana ${MINI_WINS_TO_LEVEL} veces para abrir un tablero más grande.` : '';
+  miniEls.help.textContent = 'Toca dos piedras. Si esconden el mismo fósil, ¡son pareja!' + next;
   show();
+}
+
+/* --- 🀄 Mahjong jurásico (V2.2.1) ---
+   Fichas apiladas en capas. Una ficha está LIBRE si no tiene otra encima y tiene libre
+   su lado izquierdo o el derecho. Tocas dos fichas libres iguales y desaparecen.
+   El tablero se arma "al revés" (sacando parejas libres) para que siempre tenga solución. */
+function mahjongPositions(lv) {
+  const pos = [];
+  lv.layers.forEach(([x0, y0, w, h], z) => {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) pos.push({ x, y, z });
+  });
+  return pos;
+}
+function mjFree(t, tiles) {
+  const alive = tiles.filter((o) => !o.gone && o !== t);
+  if (alive.some((o) => o.z === t.z + 1 && o.x === t.x && o.y === t.y)) return false;
+  const left = alive.some((o) => o.z === t.z && o.y === t.y && o.x === t.x - 1);
+  const right = alive.some((o) => o.z === t.z && o.y === t.y && o.x === t.x + 1);
+  return !left || !right;
+}
+// Reparte los dibujos sacando parejas libres al azar: así siempre hay una forma de ganar
+function mjDeal(tiles, types) {
+  for (let tries = 0; tries < 60; tries++) {
+    const left = tiles.slice();
+    left.forEach((t) => { t.gone = false; });
+    const order = [];
+    let ok = true;
+    while (left.length) {
+      const free = left.filter((t) => mjFree(t, left));
+      if (free.length < 2) { ok = false; break; }
+      free.sort(() => Math.random() - 0.5);
+      const [a, b] = free;
+      order.push([a, b]);
+      a.gone = b.gone = true;
+      left.splice(left.indexOf(a), 1);
+      left.splice(left.indexOf(b), 1);
+    }
+    tiles.forEach((t) => { t.gone = false; });
+    if (!ok) continue;
+    const icons = [...MAHJONG_TILES].sort(() => Math.random() - 0.5).slice(0, types);
+    order.forEach(([a, b], i) => { a.icon = b.icon = icons[i % icons.length]; });
+    return true;
+  }
+  return false;
+}
+function mahjongStart(level = mahjongMaxLevel()) {
+  level = Math.max(0, Math.min(level, mahjongMaxLevel()));
+  const lv = MAHJONG_LEVELS[level];
+  let tiles = mahjongPositions(lv).map((p) => ({ ...p, icon: '', gone: false, el: null }));
+  mjDeal(tiles, lv.types);
+  const j = { sel: null, mixes: 0, start: Date.now(), started: false, total: tiles.length };
+  const cols = Math.max(...lv.layers.map(([x0, , w]) => x0 + w));
+  const rows = Math.max(...lv.layers.map(([, y0, , h]) => y0 + h));
+  const picker = miniLevelPicker(MAHJONG_LEVELS.map((l) => l.name), mahjongMaxLevel(), level, (i) => mahjongStart(i));
+  const board = document.createElement('div');
+  board.className = 'mj-board';
+  board.style.setProperty('--cols', cols);
+  board.style.setProperty('--rows', rows);
+  const left = () => tiles.filter((t) => !t.gone);
+  const show = () => { miniEls.score.textContent = `${lv.name} · Fichas ${left().length}/${j.total}` + (j.mixes ? ` · 🔀 ${j.mixes}` : ''); };
+  const paint = () => {
+    for (const t of tiles) {
+      if (t.gone) { t.el.classList.add('gone'); continue; }
+      t.el.textContent = t.icon;
+      t.el.classList.toggle('locked', !mjFree(t, tiles));
+      t.el.classList.toggle('sel', j.sel === t);
+    }
+    show();
+  };
+  const hasMove = () => {
+    const free = left().filter((t) => mjFree(t, tiles));
+    return free.some((a, i) => free.some((b, k) => k > i && a.icon === b.icon));
+  };
+  // Sin jugadas: mezcla las fichas que quedan (con solución) y cuenta una mezcla
+  const mix = (auto) => {
+    const rest = left();
+    if (!rest.length) return;
+    const types = Math.min(lv.types, Math.ceil(rest.length / 2));
+    if (!mjDeal(rest, types)) {
+      // Las que quedan están apiladas de una forma imposible: las bajo todas a la mesa (capa de abajo)
+      const [x0, y0, w] = lv.layers[0];
+      rest.forEach((t, i) => {
+        t.x = x0 + (i % w); t.y = y0 + Math.floor(i / w); t.z = 0;
+        t.el.style.setProperty('--x', t.x); t.el.style.setProperty('--y', t.y); t.el.style.setProperty('--z', 0);
+      });
+      mjDeal(rest, types);
+    }
+    j.mixes++;
+    j.sel = null;
+    if (auto) say('🔀 No quedaban jugadas: ¡mezclé las fichas!', 2500);
+    paint();
+  };
+  tiles.forEach((t) => {
+    const b = document.createElement('button');
+    b.className = 'mj-tile';
+    b.style.setProperty('--x', t.x);
+    b.style.setProperty('--y', t.y);
+    b.style.setProperty('--z', t.z);
+    b.setAttribute('aria-label', 'Ficha');
+    b.addEventListener('click', () => {
+      if (t.gone) return;
+      if (!mjFree(t, tiles)) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+      if (!j.started) { j.started = true; picker.remove(); }
+      if (!j.sel || j.sel === t) { j.sel = j.sel === t ? null : t; return paint(); }
+      if (j.sel.icon !== t.icon) { j.sel = t; return paint(); }
+      j.sel.gone = t.gone = true;
+      j.sel = null;
+      paint();
+      if (!left().length) {
+        const secs = Math.round((Date.now() - j.start) / 1000);
+        const key = 'mahjong' + level;
+        const best = bests()[key];
+        let record = '';
+        if (!best || secs < best) { bests()[key] = secs; record = best ? `🏅 ¡Nuevo récord! (antes ${fmtClock(best)})` : ''; }
+        else record = `Récord: ${fmtClock(best)}`;
+        return miniLater(() => finishMinigame(1 - Math.min(0.6, j.mixes * 0.15),
+          `¡Vaciaste el tablero ${lv.name.toLowerCase()} en ${fmtClock(secs)}!` + (j.mixes ? ` Mezclas: ${j.mixes}.` : ''),
+          record, { mult: lv.mult, win: true }), 500);
+      }
+      if (!hasMove()) miniLater(() => mix(true), 500);
+    });
+    t.el = b;
+    board.appendChild(b);
+  });
+  const tools = document.createElement('div');
+  tools.className = 'mj-tools';
+  const bMix = document.createElement('button');
+  bMix.className = 'mj-mix';
+  bMix.textContent = '🔀 Mezclar';
+  bMix.onclick = () => { if (!j.started) { j.started = true; picker.remove(); } mix(false); };
+  tools.appendChild(bMix);
+  miniEls.area.innerHTML = '';
+  if (mahjongMaxLevel() > 0) miniEls.area.appendChild(picker);
+  miniEls.area.append(board, tools);
+  const nextLv = MAHJONG_LEVELS[level + 1];
+  miniEls.help.textContent = 'Toca dos fichas iguales que estén libres (las oscuras están tapadas). Cada mezcla baja un poco el premio.' +
+    (nextLv && level === mahjongMaxLevel() ? ` Con ${nextLv.wins} victorias se abre el nivel ${nextLv.name}.` : '');
+  paint();
 }
 
 /* --- 🌋 Salto del volcán --- */
@@ -2168,6 +2375,11 @@ miniEls.close.addEventListener('click', () => {
 
 /* ---------- 📰 Novedades y 🕰️ copias automáticas (V2.0.2) ---------- */
 const NEWS = {
+  '2.2.1': [
+    '🦴 Memoria fósil ahora tiene 5 tableros: cada 5 victorias se abre uno más grande (4, 6, 8, 10 y 12 parejas). Los tableros grandes dan más premio.',
+    '🀄 ¡Minijuego nuevo! Mahjong jurásico: junta fichas iguales que estén libres hasta vaciar el tablero. Fácil al empezar, Medio tras 5 victorias y Difícil tras 10.',
+    '📶 Arriba del tablero eliges el nivel que quieras de los que ya abriste.',
+  ],
   '2.2': [
     '🎮 ¡Minijuegos nuevos en 🦴 Jugar! Aparecen arriba de las actividades.',
     '🦴 Memoria fósil: voltea las piedras y encuentra las parejas de fósiles. Mientras menos jugadas, más premio.',

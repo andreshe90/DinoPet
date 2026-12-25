@@ -1417,3 +1417,46 @@ canvas.volcano-run {
   border: 3px solid var(--ink); border-radius: 12px;
   touch-action: none; cursor: pointer;
 }
+
+/* ====== V2.2.1: niveles de minijuegos y 🀄 Mahjong jurásico ====== */
+#mini { overflow-y: auto; }
+#mini .mini-card { margin: auto; } /* centrada, y si no cabe se desliza (también en iPhone viejos) */
+.mini-levels { display: flex; justify-content: center; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+.mini-level {
+  min-width: 34px; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 9px;
+  background: #fffaf0; font: bold 11px system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink);
+}
+.mini-level.on { background: var(--amber); }
+.mini-level:disabled { opacity: .45; }
+.memory-grid.small { gap: 6px; }
+.memory-grid.small .memory-card { aspect-ratio: 1 / .85; font-size: 24px; border-radius: 10px; }
+
+.mj-board {
+  --tw: min(46px, calc((100vw - 92px) / var(--cols)));
+  --th: calc(var(--tw) * 1.26);
+  position: relative; margin: 6px auto 0;
+  width: calc(var(--cols) * var(--tw) + 14px);
+  height: calc(var(--rows) * var(--th) + 16px);
+}
+.mj-tile {
+  position: absolute; padding: 0;
+  left: calc(var(--x) * var(--tw) + var(--z) * 4px + 2px);
+  top: calc(var(--y) * var(--th) - var(--z) * 5px + 14px);
+  width: calc(var(--tw) - 2px); height: calc(var(--th) - 2px);
+  z-index: calc(var(--z) * 10 + var(--y));
+  border: 2px solid var(--ink); border-radius: 7px;
+  background: linear-gradient(#fffaf0, #f1e2bd);
+  box-shadow: 3px 4px 0 #b48a4c, 3px 4px 0 1px var(--ink);
+  font-size: calc(var(--tw) * .56); line-height: 1; font-family: system-ui, sans-serif;
+  transition: transform .12s, filter .12s;
+}
+.mj-tile.locked { filter: brightness(.72) saturate(.7); }
+.mj-tile.sel { background: linear-gradient(#ffe98a, #ffd23f); transform: translateY(-3px); }
+.mj-tile.gone { visibility: hidden; }
+.mj-tile.shake { animation: shiver .25s 2; }
+.mj-tools { display: flex; justify-content: center; margin-top: 8px; }
+.mj-mix {
+  border: 2px solid var(--ink); border-radius: 9px; background: #9ad8c4;
+  padding: 6px 12px; font: bold 12px system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink);
+}
+.mj-mix:active { transform: translateY(2px); box-shadow: none; }
