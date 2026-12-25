@@ -1460,3 +1460,18 @@ canvas.volcano-run {
   padding: 6px 12px; font: bold 12px system-ui, sans-serif; box-shadow: 0 2px 0 var(--ink);
 }
 .mj-mix:active { transform: translateY(2px); box-shadow: none; }
+
+/* ====== V3.0: 🧬 piel única de cada dino (ruido procedural) ====== */
+/* La máscara (--skin) dice dónde van las manchas; el color sale del dino */
+.pet.has-skin.pet .body, .pet.has-skin.pet .tail { background: var(--c); }
+.pet.has-skin .body::before, .pet.has-skin .tail::before {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-radius: inherit;
+  background: hsl(var(--h) var(--sat) calc(var(--l) - 18%));
+  -webkit-mask-image: var(--skin); mask-image: var(--skin);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  opacity: .85;
+}
+.pet.has-skin.skin-p2 .body::before, .pet.has-skin.skin-p2 .tail::before { background: var(--p2); opacity: 1; }
+.pet.has-skin .tail::before { -webkit-mask-size: 160% 220%; mask-size: 160% 220%; }
+.pet.mood-sick.has-skin .body::before, .pet.mood-sick.has-skin .tail::before { background: #a5a67c; }

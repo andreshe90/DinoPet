@@ -2671,12 +2671,116 @@ function setPaint(el, paint) {
     else el.style.removeProperty(k);
   }
 }
-// Copia del dibujo (para menús y pantallas)
-function makePet(stage, md, temper, sp, col, gender, paint = null) {
+/* ---------- 🧬 Piel única de cada dino (V3.0): ruido procedural ----------
+   Cada dino tiene manchas, pecas o escamas irrepetibles, como una huella digital.
+   Salen de su id con "ruido" (números al azar suaves), así que siempre se ve igual
+   en todos los aparatos. Se dibuja UNA vez (una imagen chiquita de 36×36) y se guarda. */
+const SKIN_SIZE = 36;
+const skinCache = new Map();
+// Generador al azar con semilla (mismo id → mismos números)
+function seeded(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return () => {
+    h += 0x6D2B79F5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// Ruido suave: una grilla de valores al azar, mezclados con curvas, en varias capas (fbm)
+function makeNoise(rnd, cells) {
+  const g = Array.from({ length: (cells + 1) * (cells + 1) }, rnd);
+  const at = (x, y) => g[(y % (cells + 1)) * (cells + 1) + (x % (cells + 1))];
+  const fade = (t) => t * t * (3 - 2 * t);
+  return (x, y) => { // x, y de 0 a 1
+    const fx = x * cells, fy = y * cells;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    const tx = fade(fx - x0), ty = fade(fy - y0);
+    const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
+    const b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
+    return a + (b - a) * ty;
+  };
+}
+function fbm(rnd, base) {
+  const layers = [makeNoise(rnd, base), makeNoise(rnd, base * 2), makeNoise(rnd, base * 4)];
+  return (x, y) => (layers[0](x, y) * 0.55 + layers[1](x, y) * 0.3 + layers[2](x, y) * 0.15);
+}
+// Estilo de piel: dálmata y tigre (crías mezcladas) usan el color del otro padre
+const SKIN_KINDS = ['manchas', 'pecas', 'escamas', 'nubes'];
+function skinKind(d) {
+  const pat = d.paint && d.paint.pattern;
+  if (pat === 'dalmatian') return 'dalmata';
+  if (pat === 'tiger') return 'tigre';
+  if (pat === 'snow') return null; // los copos del Navidasaurio se quedan como están
+  return SKIN_KINDS[Math.floor(seeded('tipo' + d.id)() * SKIN_KINDS.length)];
+}
+// Máscara en blanco y negro: blanco = mancha (el color lo pone la hoja de estilos)
+function skinUrl(d) {
+  const kind = d && d.id ? skinKind(d) : null;
+  if (!kind) return '';
+  const key = d.id + '|' + kind;
+  if (skinCache.has(key)) return skinCache.get(key);
+  let url = '';
+  try {
+    const rnd = seeded(d.id);
+    const N = SKIN_SIZE;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(N, N);
+    const big = fbm(rnd, 3), small = fbm(rnd, 7), dots = makeNoise(rnd, 12);
+    const angle = rnd() * 0.8 - 0.4, freq = 4 + rnd() * 3;
+    // Cuánto del cuerpo cubren las manchas (así nunca sale un dino casi liso ni uno todo pintado)
+    const cover = { manchas: 0.24 + rnd() * 0.08, dalmata: 0.3, nubes: 0.3, pecas: 0.13 + rnd() * 0.05 }[kind];
+    const val = (u, v) => (kind === 'pecas' ? dots(u, v) : kind === 'nubes' ? big(u, v) * 0.6 + small(u, v) * 0.4 : big(u, v));
+    const vals = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) vals[y * N + x] = val(x / N, y / N);
+    const cut = cover ? Array.from(vals).sort((p, q) => q - p)[Math.floor(vals.length * cover)] : 0;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const u = x / N, v = y / N;
+        let on;
+        if (kind === 'escamas') { // escamitas en filas; algunas más marcadas que otras
+          const cx = (x + (Math.floor(y / 4) % 2) * 2) % 4, cy = y % 4;
+          on = cx > 0 && cy > 0 && cx < 3 && small(u, v) > 0.42;
+        } else if (kind === 'tigre') { // rayas onduladas
+          on = Math.sin((u * Math.cos(angle) + v * Math.sin(angle)) * freq * Math.PI * 2 + big(u, v) * 6) > 0.35;
+        } else on = vals[y * N + x] > cut;
+        const i = (y * N + x) * 4;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+        img.data[i + 3] = on ? 255 : 0;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    url = cv.toDataURL('image/png');
+  } catch (e) { url = ''; } // sin canvas: se queda con las manchas de siempre
+  skinCache.set(key, url);
+  return url;
+}
+// Pone (o quita) la piel única en un dibujo. Solo toca el dibujo si cambió.
+function setSkin(el, d) {
+  const url = skinUrl(d);
+  const kind = url ? skinKind(d) : '';
+  const key = url ? d.id + '|' + kind : '';
+  // render() cambia las clases del dibujo cada medio segundo: las clases se ponen siempre
+  el.classList.toggle('has-skin', !!url);
+  el.classList.toggle('skin-p2', kind === 'dalmata' || kind === 'tigre');
+  if (el.dataset.skin === key) return;
+  el.dataset.skin = key;
+  if (url) el.style.setProperty('--skin', `url("${url}")`);
+  else el.style.removeProperty('--skin');
+}
+
+// Copia del dibujo (para menús y pantallas). d = el dino (para su piel única), si lo hay
+function makePet(stage, md, temper, sp, col, gender, paint = null, d = null) {
   const copy = els.pet.cloneNode(true);
   copy.removeAttribute('id');
   copy.className = petClass(stage, md, temper, sp, col, gender, paint);
   setPaint(copy, paint);
+  delete copy.dataset.skin;
+  setSkin(copy, d);
   return copy;
 }
 
@@ -2746,6 +2850,7 @@ function render() {
   } else {
     els.pet.className = petClass(s.stage, mood(), s.stage === 'adult' ? s.temper : null, undefined, undefined, undefined, s.paint);
     setPaint(els.pet, s.paint);
+    setSkin(els.pet, s);
   }
 
   // Panel de "fuera de casa"
@@ -2777,9 +2882,9 @@ function render() {
   els.evolve.classList.toggle('hidden', !showEvolve);
   if (showEvolve) {
     const t = TEMPERS[s.temper];
-    const key = s.species + s.temper + s.color;
+    const key = s.id + s.species + s.temper + s.color;
     if (els.evolveIcon.dataset.key !== key) {   // dibujo real de su nueva forma
-      els.evolveIcon.replaceChildren(makePet('adult', 'happy', s.temper, s.species, s.color, s.gender, s.paint));
+      els.evolveIcon.replaceChildren(makePet('adult', 'happy', s.temper, s.species, s.color, s.gender, s.paint, s));
       els.evolveIcon.dataset.key = key;
     }
     els.evolveTitle.textContent = `¡${s.name} evolucionó en ${fullName()}!`;
@@ -2873,7 +2978,7 @@ function openSetup() {
   els.setupReveal.classList.toggle('hidden', !preset);
   if (preset) {
     const sp = SPECIES[state.species];
-    els.revealArt.replaceChildren(makePet('baby', 'happy', null, state.species, state.color, state.gender, state.paint));
+    els.revealArt.replaceChildren(makePet('baby', 'happy', null, state.species, state.color, state.gender, state.paint, state));
     const family = state.parents ? ` Cría de ${state.parents.join(' y ')}, generación ${state.gen}: +${Math.round(genBonus(state) * 100)}% resistente ✨.` : '';
     els.revealText.textContent = `${sp.icon} ${sp.label} ${GENDERS[state.gender].symbol}, color ${colorText(state)}.${family} ${speciesTrait(sp)}`;
   }
